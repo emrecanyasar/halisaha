@@ -123,8 +123,9 @@ export const playerSummary = (data: AppData, player: Player): PlayerSummary => {
     if (matchMvp(m, data.votes)?.playerId === player.id) mvps++
     form.push({ match: m, rating: r, result })
   }
-  const goals = finished.flatMap((m) => m.goals).filter((g) => g.scorerId === player.id).length
-  const assists = finished.flatMap((m) => m.goals).filter((g) => g.assistId === player.id).length
+  const approved = finished.filter((m) => !m.goalsPending)
+  const goals = approved.flatMap((m) => m.goals).filter((g) => g.scorerId === player.id).length
+  const assists = approved.flatMap((m) => m.goals).filter((g) => g.assistId === player.id).length
   const pa = playerAttributes(data, player.id)
   return {
     player,

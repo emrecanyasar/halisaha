@@ -86,6 +86,7 @@ export const withDemoGroups = (d: AppData): AppData => {
     matches: d.matches.filter((m) => !isDemoGroup(m.groupId)),
     votes: d.votes.filter((v) => !v.matchId.startsWith(DEMO_PREFIX)),
     baseVotes: (d.baseVotes ?? []).filter((v) => !v.id.startsWith(DEMO_PREFIX)),
+    goalClaims: (d.goalClaims ?? []).filter((c) => !c.matchId.startsWith(DEMO_PREFIX)),
     opponentAds: (d.opponentAds ?? []).filter((a) => !a.id.startsWith(DEMO_PREFIX)),
   }
   const today = todayISO()

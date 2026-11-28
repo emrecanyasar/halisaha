@@ -7,6 +7,7 @@ import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
 import { balanceTeams, isRevealed, matchMvp, matchRatings, participants, playerSummary, score, votingProgress } from '../lib/stats'
 import { formatDayHeader, initials } from '../lib/utils'
 import { useIsDesktop } from '../lib/hooks'
+import { GoalApproval, GoalClaimCard } from '../components/GoalReport'
 import type { Match, TeamSide } from '../types'
 
 type Tab = 'kadro' | 'ratingler' | 'bilgi'
@@ -38,7 +39,12 @@ export default function MatchPage() {
         <div className="px-4">
           <LineupTab
             match={match}
-            asideTop={<MatchHeader match={match} flush />}
+            asideTop={
+              <div className="space-y-4">
+                <MatchHeader match={match} flush />
+                <GoalPanels match={match} />
+              </div>
+            }
             asideBottom={
               <div className="card overflow-hidden">
                 <Tabs<Tab>
@@ -62,6 +68,11 @@ export default function MatchPage() {
     <div>
       <PageHeader title={`${match.teamA.name} – ${match.teamB.name}`} />
       <MatchHeader match={match} />
+      {finished && (
+        <div className="mt-3 space-y-3 px-4 empty:hidden">
+          <GoalPanels match={match} />
+        </div>
+      )}
       <div className="mt-3">
         <Tabs<Tab>
           value={tab}
@@ -79,6 +90,18 @@ export default function MatchPage() {
         {tab === 'bilgi' && <InfoTab match={match} />}
       </div>
     </div>
+  )
+}
+
+/** Maç sonu gol / asist: oyuncunun kendi bildirimi ve yöneticinin onayı */
+function GoalPanels({ match }: { match: Match }) {
+  const { canEdit } = useGroupAccess(match.groupId)
+  if (match.status !== 'finished') return null
+  return (
+    <>
+      <GoalClaimCard match={match} />
+      {canEdit && <GoalApproval key={match.goalsPending ? 'bekliyor' : 'onayli'} match={match} />}
+    </>
   )
 }
 
@@ -119,7 +142,10 @@ function MatchHeader({ match, flush = false }: { match: Match; flush?: boolean }
         </div>
         <TeamBadge name={match.teamB.name} color={match.teamB.color} />
       </div>
-      {finished && match.goals.length > 0 && (
+      {finished && match.goalsPending && match.goals.length > 0 && (
+        <p className="mt-4 border-t border-line pt-3 text-center text-xs text-muted">Golcüler ve asistler, oyuncuların bildirimi ve yönetici onayından sonra görünecek.</p>
+      )}
+      {finished && !match.goalsPending && match.goals.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-3 text-xs">
           {(['A', 'B'] as const).map((side) => (
             <ul key={side} className={`space-y-1 ${side === 'B' ? 'text-right' : ''}`}>
@@ -229,9 +255,10 @@ function LineupTab({ match, asideTop, asideBottom }: { match: Match; asideTop?: 
   const mvp = matchMvp(match, data.votes)
   const goalsBy = useMemo(() => {
     const m = new Map<string, number>()
+    if (match.goalsPending) return m // onaydan önce golcüler gizli
     for (const g of match.goals) if (g.scorerId) m.set(g.scorerId, (m.get(g.scorerId) ?? 0) + 1)
     return m
-  }, [match.goals])
+  }, [match.goals, match.goalsPending])
   const inMatch = new Set(participants(match))
   const bench = members.filter((p) => !inMatch.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'tr'))
   const current = picker ? (picker.side === 'A' ? match.teamA : match.teamB).slots[picker.index] : null
@@ -584,8 +611,9 @@ function RatingsTab({ match }: { match: Match }) {
       .sort((a, b) => (b.r?.rating ?? 0) - (a.r?.rating ?? 0))
       .map(({ id, r }) => {
         const p = players.get(id)
-        const goals = match.goals.filter((g) => g.scorerId === id).length
-        const assists = match.goals.filter((g) => g.assistId === id).length
+        const shown = match.goalsPending ? [] : match.goals
+        const goals = shown.filter((g) => g.scorerId === id).length
+        const assists = shown.filter((g) => g.assistId === id).length
         return (
           <Link key={id} to={`/oyuncu/${id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
             <Avatar player={p} size={34} color={team.color} />

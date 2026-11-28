@@ -5,6 +5,7 @@ import { Avatar, EmptyState, Icon, PageHeader } from '../components/ui'
 import { ATTR_WEIGHTS, attrKeysFor, attrLabels, keyAttrs, positionText } from '../lib/constants'
 import { isRevealed, participants, sideOf } from '../lib/stats'
 import { voteScore } from '../lib/rating'
+import { GoalClaimCard } from '../components/GoalReport'
 import { ratingColor } from '../lib/utils'
 import { ATTR_KEYS, type Attributes } from '../types'
 
@@ -103,6 +104,8 @@ export default function VotePage() {
           <Icon name="lock" size={18} className="mt-0.5 shrink-0 text-brand" />
           <p>Oyların gizli; kimse kime kaç verdiğini göremez. Her oyuncunun özelliklerini 1–10 arası puanla. Maç puanı mevkiye göre hesaplanır: forvette şut ve hız, defansta ikili mücadele daha çok sayılır. Kalecilerin özellikleri farklıdır.</p>
         </div>
+
+        <GoalClaimCard match={match} />
 
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs text-muted">

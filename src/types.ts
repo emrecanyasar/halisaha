@@ -74,6 +74,8 @@ export interface Match {
   goals: Goal[]
   /** Oylama elle kapatıldı mı? Kapandıysa ya da herkes oy verdiyse sonuçlar açılır. */
   votingClosed: boolean
+  /** true = gol / asistler oyuncu bildirimlerinden sonra yönetici onayı bekliyor (golcüler gizli) */
+  goalsPending?: boolean
   /** Yaklaşan maça katılım: oyuncu kimliği → geliyorum / gelmiyorum */
   attendance?: Record<string, Attendance>
   createdAt: string
@@ -87,6 +89,15 @@ export interface Vote {
   /** Her biri 1 - 10. Maç puanı bu beşinin ortalamasıdır (genel puan ayrıca verilmez). */
   attrs: Attributes
   createdAt: string
+}
+
+/** Oyuncunun maç sonu kendi bildirdiği gol / asist sayısı. Sadece kendisi ve yöneticiler görür. */
+export interface GoalClaim {
+  matchId: string
+  playerId: string
+  goals: number
+  assists: number
+  updatedAt: string
 }
 
 /**
@@ -155,7 +166,7 @@ export interface OpponentAd {
 }
 
 export interface AppData {
-  version: 10
+  version: 11
   groups: Group[]
   opponentAds: OpponentAd[]
   accounts: Account[]
@@ -163,6 +174,7 @@ export interface AppData {
   matches: Match[]
   votes: Vote[]
   baseVotes: BaseVote[]
+  goalClaims: GoalClaim[]
   /** Veritabanı modunda sunucudan gelen toplu değerler (oylar tarayıcıya gelmez) */
   server?: ServerAggregates
   /** Oturum açmış kullanıcının oyuncu kimliği (null = çıkış yapılmış) */

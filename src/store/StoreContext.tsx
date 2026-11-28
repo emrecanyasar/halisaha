@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Account, AppData, Attendance, Attributes, BaseVote, Foot, Goal, Group, Match, OpponentAd, PitchPos, Player, Position, TeamSide, Vote } from '../types'
+import type { Account, AppData, Attendance, Attributes, BaseVote, Foot, Goal, GoalClaim, Group, Match, OpponentAd, PitchPos, Player, Position, TeamSide, Vote } from '../types'
 import { FORMATIONS } from '../lib/constants'
 import { CLUB_NAME, createSeedData, emptyData, withMainGroup, withPresetAccounts, withPresetMatch, withRoster, withoutSamples } from '../lib/seed'
 import { withDemoGroups } from '../lib/demo'
@@ -7,6 +7,7 @@ import { isAdmin, newInviteCode, normalizeCode } from '../lib/groups'
 import { uid } from '../lib/utils'
 import { hashPassword, normalizeEmail } from '../lib/auth'
 import { dropOnPitch, moveOnPitch } from '../lib/pitch'
+import { buildGoals, goalsForScore, type Tally } from '../lib/goals'
 import { REMOTE, supabase } from '../lib/supabase'
 import { fetchAll, remote } from '../lib/remote'
 import { setPlayerPositions, setServerAggregates } from '../lib/server'
@@ -56,7 +57,8 @@ export const migrate = (raw: unknown): AppData | null => {
     const withHiz = <T extends { attrs: Attributes | null }>(v: T): T => (v.attrs && v.attrs.hiz == null ? { ...v, attrs: { ...v.attrs, hiz: v.attrs.fizik } } : v)
     out = { ...out, version: 10, votes: (out.votes ?? []).map(withHiz), baseVotes: (out.baseVotes ?? []).map(withHiz) }
   }
-  return out.version === 10 ? (out as unknown as AppData) : null
+  if (out.version === 10) out = { ...out, version: 11, goalClaims: [] }
+  return out.version === 11 ? (out as unknown as AppData) : null
 }
 
 const load = (): AppData => {
@@ -346,10 +348,37 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
 
   setGoals: (id: string, goals: Goal[]) =>
     set((d) => ({ ...d, matches: d.matches.map((m) => (m.id === id ? { ...m, goals } : m)) })),
-  finishMatch: (id: string, goals: Goal[]) =>
+  /** Maçı bitirir: yönetici sadece skoru girer, gol / asistler oyuncu bildirimiyle gelir */
+  finishMatch: (id: string, scoreA: number, scoreB: number) =>
     set((d) => ({
       ...d,
-      matches: d.matches.map((m) => (m.id === id ? { ...m, goals, status: 'finished', votingClosed: false } : m)),
+      matches: d.matches.map((m) =>
+        m.id === id ? { ...m, goals: goalsForScore([], scoreA, scoreB), status: 'finished', votingClosed: false, goalsPending: true } : m,
+      ),
+    })),
+  /** Bitmiş maçın skorunu düzeltir. Skor değişirse gol / asistler yeniden onaya düşer. */
+  setScore: (id: string, scoreA: number, scoreB: number) =>
+    set((d) => ({
+      ...d,
+      matches: d.matches.map((m) => {
+        if (m.id !== id) return m
+        const changed = m.goals.filter((g) => g.team === 'A').length !== scoreA || m.goals.filter((g) => g.team === 'B').length !== scoreB
+        return changed ? { ...m, goals: goalsForScore(m.goals, scoreA, scoreB), goalsPending: true } : m
+      }),
+    })),
+  /** Oyuncunun kendi gol / asist bildirimi (onay beklerken değiştirilebilir) */
+  setGoalClaim: (matchId: string, goals: number, assists: number) => {
+    const me = get().currentUserId
+    if (!me) return
+    const claim: GoalClaim = { matchId, playerId: me, goals, assists, updatedAt: new Date().toISOString() }
+    set((d) => ({ ...d, goalClaims: [...d.goalClaims.filter((c) => !(c.matchId === matchId && c.playerId === me)), claim] }))
+    if (rt) rt.write(() => remote.saveGoalClaim(claim))
+  },
+  /** Yönetici gol / asistleri onaylar: sayılar oyunculara dağıtılır ve görünür olur */
+  approveGoals: (matchId: string, values: Record<string, Tally>) =>
+    set((d) => ({
+      ...d,
+      matches: d.matches.map((m) => (m.id === matchId ? { ...m, goals: buildGoals(m, values), goalsPending: false } : m)),
     })),
   reopenMatch: (id: string) => {
     set((d) => ({

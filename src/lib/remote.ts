@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import type { ServerAggregates } from './server'
-import type { Account, AppData, Attendance, Attributes, BaseVote, Group, Match, OpponentAd, Player, Team, Vote } from '../types'
+import type { Account, AppData, Attendance, Attributes, BaseVote, GoalClaim, Group, Match, OpponentAd, Player, Team, Vote } from '../types'
 
 /**
  * Veritabanı (Supabase) okuma / yazma. Tablolar ve güvenlik kuralları: supabase/schema.sql.
@@ -54,6 +54,7 @@ const toMatch = (r: Row, attendance: Record<string, Attendance> | undefined): Ma
   teamB: r.team_b as Team,
   goals: (r.goals as Match['goals']) ?? [],
   votingClosed: !!r.voting_closed,
+  goalsPending: !!r.goals_pending,
   attendance,
   createdAt: r.created_at as string,
 })
@@ -83,7 +84,7 @@ export async function fetchAll(): Promise<AppData> {
   const { data: sess } = await s.auth.getSession()
   const user = sess.session?.user ?? null
 
-  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base] = await Promise.all([
+  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims] = await Promise.all([
     s.from('players').select('*').then(check),
     s.from('groups').select('id, name, is_public, created_at').then(check),
     s.from('group_members').select('*').then(check),
@@ -97,6 +98,7 @@ export async function fetchAll(): Promise<AppData> {
     s.rpc('all_match_ratings').then(check),
     s.rpc('all_player_averages').then(check),
     s.rpc('all_player_base').then(check),
+    user ? s.from('goal_claims').select('*').then(check) : Promise.resolve([]),
   ])
 
   const playerRows = players as Row[]
@@ -126,7 +128,7 @@ export async function fetchAll(): Promise<AppData> {
     .map((p) => ({ id: p.user_id as string, email: p.user_id === user?.id ? (user?.email ?? '') : '', passwordHash: '', playerId: p.id as string, createdAt: p.created_at as string }))
 
   return {
-    version: 10,
+    version: 11,
     players: playerRows.map(toPlayer),
     groups: (groups as Row[]).map(
       (g): Group => ({
@@ -145,6 +147,9 @@ export async function fetchAll(): Promise<AppData> {
     ),
     baseVotes: (baseVotes as Row[]).map(
       (v): BaseVote => ({ id: `${v.voter_id}-${v.target_id}`, voterId: v.voter_id as string, targetId: v.target_id as string, attrs: v.hucum == null ? null : attrsOf(v), createdAt: v.created_at as string }),
+    ),
+    goalClaims: (claims as Row[]).map(
+      (c): GoalClaim => ({ matchId: c.match_id as string, playerId: c.player_id as string, goals: num(c.goals), assists: num(c.assists), updatedAt: c.updated_at as string }),
     ),
     opponentAds: (ads as unknown as Row[]).map(toAd),
     accounts,
@@ -167,6 +172,7 @@ const matchRow = (m: Match) => ({
   team_b: m.teamB,
   goals: m.goals,
   voting_closed: m.votingClosed,
+  goals_pending: !!m.goalsPending,
 })
 
 const playerRow = (p: Partial<Player>) => {
@@ -284,6 +290,10 @@ export const remote = {
   async submitBaseVote(voterId: string, targetId: string, attrs: Attributes | null) {
     const a = attrs ?? { hucum: null, teknik: null, pas: null, savunma: null, fizik: null, hiz: null }
     check(await db().from('base_votes').upsert({ voter_id: voterId, target_id: targetId, ...a, created_at: new Date().toISOString() }, { onConflict: 'voter_id,target_id' }))
+  },
+
+  async saveGoalClaim(c: GoalClaim) {
+    check(await db().from('goal_claims').upsert({ match_id: c.matchId, player_id: c.playerId, goals: c.goals, assists: c.assists, updated_at: c.updatedAt }))
   },
 
   async createAd(ad: OpponentAd) {
