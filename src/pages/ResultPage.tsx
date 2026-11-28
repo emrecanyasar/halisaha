@@ -15,6 +15,8 @@ export default function ResultPage() {
     B: match?.goals.filter((g) => g.team === 'B').length ?? 0,
   })
   const { canEdit } = useGroupAccess(match?.groupId)
+  // Oylama süresi (saat); null = süresiz (herkes oy verince ya da yönetici kapatınca)
+  const [hours, setHours] = useState<number | null>(24)
 
   if (!match) return <EmptyState title="Maç bulunamadı" />
   if (!canEdit)
@@ -30,7 +32,7 @@ export default function ResultPage() {
 
   const save = () => {
     if (finished) store.setScore(match.id, score.A, score.B)
-    else store.finishMatch(match.id, score.A, score.B)
+    else store.finishMatch(match.id, score.A, score.B, hours)
     nav(`/mac/${match.id}`, { replace: true })
   }
 
@@ -55,6 +57,27 @@ export default function ResultPage() {
             )
           })}
         </div>
+
+        {!finished && (
+          <div className="card space-y-2 p-4">
+            <div className="text-sm font-bold">Oylama süresi</div>
+            <div className="flex flex-wrap gap-1.5">
+              {([[6, '6 saat'], [12, '12 saat'], [24, '1 gün'], [48, '2 gün'], [72, '3 gün'], [null, 'Süresiz']] as const).map(([h, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setHours(h)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${hours === h ? 'border-brand bg-brand text-white' : 'border-line bg-surface hover:bg-surface-2'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted">
+              {hours ? 'Herkes oy verince ya da süre dolunca oylama kendiliğinden kapanır ve ratingler açılır. Gerekirse sonradan ek süre verebilirsin.' : 'Oylama herkes oy verince ya da sen kapatınca biter.'}
+            </p>
+          </div>
+        )}
 
         <p className="rounded-xl bg-surface-2 p-3 text-xs leading-relaxed text-muted">
           {finished

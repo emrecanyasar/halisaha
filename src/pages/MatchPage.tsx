@@ -4,8 +4,8 @@ import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
 import Pitch, { toPitchPercent } from '../components/Pitch'
 import { Avatar, ConfirmButton, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
-import { balanceTeams, isRevealed, matchMvp, matchRatings, participants, playerSummary, score, votingProgress } from '../lib/stats'
-import { formatDayHeader, initials } from '../lib/utils'
+import { balanceTeams, isRevealed, matchMvp, matchRatings, participants, playerSummary, score, votingExpired, votingProgress } from '../lib/stats'
+import { formatDayHeader, formatDeadline, initials, timeLeft } from '../lib/utils'
 import { useIsDesktop } from '../lib/hooks'
 import { GoalApproval, GoalClaimCard } from '../components/GoalReport'
 import type { Match, TeamSide } from '../types'
@@ -574,8 +574,13 @@ function RatingsTab({ match }: { match: Match }) {
             <Icon name="lock" />
           </span>
           <div className="font-bold">Oylama devam ediyor</div>
+          {match.votingDeadline && timeLeft(match.votingDeadline) && (
+            <div className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+              ⏱ {timeLeft(match.votingDeadline)} kaldı · {formatDeadline(match.votingDeadline)}
+            </div>
+          )}
           <p className="text-sm text-muted">
-            Oylar kapalı. Kimin oy verdiği ve kime ne verdiği hiçbir zaman gösterilmez; sadece kaç kişinin oy verdiği görünür. Herkes oy verince ya da oylama kapatılınca ratingler açılır.
+            Kime ne verildiği hiçbir zaman gösterilmez. Herkes oy verince{match.votingDeadline ? ', süre dolunca' : ''} ya da yönetici kapatınca ratingler açılır.
           </p>
           <div className="w-full">
             <div className="mb-1 flex justify-between text-xs text-muted">
@@ -596,10 +601,22 @@ function RatingsTab({ match }: { match: Match }) {
             <p className="text-xs text-muted">{me ? 'Bu maçta oynamadığın için oy veremezsin.' : 'Oy vermek için giriş yap.'}</p>
           )}
         </div>
+        <VotersList match={match} voterIds={prog.voterIds} />
         {canEdit && (
-          <button className="btn-ghost w-full" onClick={() => store.setVotingClosed(match.id, true)}>
-            Oylamayı kapat ve ratingleri aç
-          </button>
+          <div className="card space-y-2 p-4">
+            <div className="text-sm font-bold">Yönetici</div>
+            <div className="flex flex-wrap gap-2">
+              <span className="self-center text-xs text-muted">Süreyi uzat:</span>
+              {[6, 24].map((h) => (
+                <button key={h} className="btn-ghost py-1.5 text-xs" onClick={() => store.extendVoting(match.id, h)}>
+                  +{h === 24 ? '1 gün' : `${h} saat`}
+                </button>
+              ))}
+            </div>
+            <button className="btn-ghost w-full" onClick={() => store.setVotingClosed(match.id, true)}>
+              Oylamayı şimdi kapat ve ratingleri aç
+            </button>
+          </div>
         )}
       </div>
     )
@@ -670,11 +687,50 @@ function RatingsTab({ match }: { match: Match }) {
           Karşılaştırma için: <b>N</b> (z-skor) her oy verenin ortalaması ve puan yayılımına göre, <b>M</b> (min-max) her oy verenin en düşük ve en yüksek puanına göre düzeltilmiş rating. İkisi de biri hep 6–10, diğeri 2–9 veriyorsa puanları ortak ölçeğe çevirir.
         </p>
       )}
-      {canEdit && match.votingClosed && !prog.complete && (
-        <button className="btn-ghost w-full" onClick={() => store.setVotingClosed(match.id, false)}>
-          Oylamayı tekrar aç
-        </button>
+      {!prog.complete && <VotersList match={match} voterIds={prog.voterIds} closed />}
+      {canEdit && (match.votingClosed || votingExpired(match)) && !prog.complete && (
+        <div className="card space-y-2 p-4">
+          <div className="text-sm font-bold">{match.votingClosed ? 'Oylama kapatıldı' : 'Oylama süresi doldu'}</div>
+          <p className="text-xs text-muted">Oy vermeyenler için ek süre verip oylamayı yeniden açabilirsin. Açıkken ratingler tekrar gizlenir.</p>
+          <div className="flex flex-wrap gap-2">
+            {[6, 24, 48].map((h) => (
+              <button key={h} className="btn-ghost py-1.5 text-xs" onClick={() => store.extendVoting(match.id, h)}>
+                +{h >= 24 ? `${h / 24} gün` : `${h} saat`} ek süre ver
+              </button>
+            ))}
+          </div>
+        </div>
       )}
+    </div>
+  )
+}
+
+/** Maçta oy verenler ve vermeyenler (sadece kim; kime ne verdiği görünmez) */
+function VotersList({ match, voterIds, closed = false }: { match: Match; voterIds: string[]; closed?: boolean }) {
+  const players = usePlayerMap()
+  const ids = participants(match)
+  const done = ids.filter((id) => voterIds.includes(id))
+  const waiting = ids.filter((id) => !voterIds.includes(id))
+  const row = (id: string, ok: boolean) => (
+    <div key={id} className="flex items-center gap-3 px-4 py-2 text-sm">
+      <Avatar player={players.get(id)} size={28} />
+      <span className="min-w-0 flex-1 truncate">{players.get(id)?.name ?? 'Silinmiş oyuncu'}</span>
+      {ok ? (
+        <span className="flex items-center gap-1 text-xs font-semibold text-green-700"><Icon name="check" size={14} /> Oy verdi</span>
+      ) : (
+        <span className="text-xs text-muted">{closed ? 'Oy vermedi' : 'Bekleniyor'}</span>
+      )}
+    </div>
+  )
+  return (
+    <div>
+      <div className="section-title">
+        Oylamaya katılım · {done.length}/{ids.length}
+      </div>
+      <div className="card divide-y divide-line">
+        {waiting.map((id) => row(id, false))}
+        {done.map((id) => row(id, true))}
+      </div>
     </div>
   )
 }

@@ -7,6 +7,8 @@ import type { Attributes, Position } from '../types'
 export interface ServerAggregates {
   /** Bitmiş maçların oylama durumu */
   matchStats: Record<string, { total: number; done: number; iVoted: boolean; revealed: boolean }>
+  /** Maç başına oyunu tamamlayanlar (sadece kim; puanlar gelmez) */
+  voters: Record<string, string[]>
   /** Sonuçları açılmış maçlarda oyuncu başına rating */
   ratings: Record<string, { playerId: string; rating: number; votes: number }[]>
   /** Oyuncu başına, sonuçları açılmış maçlardaki özellik ortalamaları (1-10) */

@@ -40,6 +40,7 @@ const participantsOf = (m: Match) => [...m.teamA.slots, ...m.teamB.slots].filter
 const revealed = (m: Match, votes: Vote[]) => {
   if (m.status !== 'finished') return false
   if (m.votingClosed) return true
+  if (m.votingDeadline && Date.now() >= Date.parse(m.votingDeadline)) return true
   const srv = serverAggregates()?.matchStats[m.id]
   if (srv) return srv.revealed
   const ps = participantsOf(m)

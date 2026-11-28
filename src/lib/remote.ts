@@ -55,6 +55,7 @@ const toMatch = (r: Row, attendance: Record<string, Attendance> | undefined): Ma
   goals: (r.goals as Match['goals']) ?? [],
   votingClosed: !!r.voting_closed,
   goalsPending: !!r.goals_pending,
+  votingDeadline: (r.voting_deadline as string) ?? undefined,
   attendance,
   createdAt: r.created_at as string,
 })
@@ -84,7 +85,7 @@ export async function fetchAll(): Promise<AppData> {
   const { data: sess } = await s.auth.getSession()
   const user = sess.session?.user ?? null
 
-  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims, averagesNorm, baseNorm, averagesMm, baseMm] = await Promise.all([
+  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims, averagesNorm, baseNorm, averagesMm, baseMm, voters] = await Promise.all([
     s.from('players').select('*').then(check),
     s.from('groups').select('id, name, is_public, created_at').then(check),
     s.from('group_members').select('*').then(check),
@@ -103,6 +104,7 @@ export async function fetchAll(): Promise<AppData> {
     s.rpc('all_player_base_norm').then(check),
     s.rpc('all_player_averages_minmax').then(check),
     s.rpc('all_player_base_minmax').then(check),
+    s.rpc('match_voters').then(check),
   ])
 
   const playerRows = players as Row[]
@@ -117,9 +119,10 @@ export async function fetchAll(): Promise<AppData> {
     att.set(a.match_id as string, m)
   }
 
-  const server: ServerAggregates = { matchStats: {}, ratings: {}, averages: {}, base: {}, averagesNorm: {}, baseNorm: {}, averagesMm: {}, baseMm: {} }
+  const server: ServerAggregates = { matchStats: {}, ratings: {}, averages: {}, base: {}, averagesNorm: {}, baseNorm: {}, averagesMm: {}, baseMm: {}, voters: {} }
   for (const r of stats as Row[])
     server.matchStats[r.match_id as string] = { total: num(r.total), done: num(r.done), iVoted: !!r.i_voted, revealed: !!r.revealed }
+  for (const r of voters as Row[]) (server.voters[r.match_id as string] ??= []).push(r.player_id as string)
   for (const r of ratings as Row[]) (server.ratings[r.match_id as string] ??= []).push({ playerId: r.player_id as string, rating: num(r.rating), votes: num(r.votes) })
   for (const r of averages as Row[])
     (server.averages[r.player_id as string] ??= []).push({ matchId: r.match_id as string, date: r.match_date as string, time: r.match_time as string, votes: num(r.votes), attrs: attrsOf(r) })
@@ -185,6 +188,7 @@ const matchRow = (m: Match) => ({
   goals: m.goals,
   voting_closed: m.votingClosed,
   goals_pending: !!m.goalsPending,
+  voting_deadline: m.votingDeadline ?? null,
 })
 
 const playerRow = (p: Partial<Player>) => {

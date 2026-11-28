@@ -349,12 +349,34 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
   setGoals: (id: string, goals: Goal[]) =>
     set((d) => ({ ...d, matches: d.matches.map((m) => (m.id === id ? { ...m, goals } : m)) })),
   /** Maçı bitirir: yönetici sadece skoru girer, gol / asistler oyuncu bildirimiyle gelir */
-  finishMatch: (id: string, scoreA: number, scoreB: number) =>
+  finishMatch: (id: string, scoreA: number, scoreB: number, votingHours: number | null) =>
     set((d) => ({
       ...d,
       matches: d.matches.map((m) =>
-        m.id === id ? { ...m, goals: goalsForScore([], scoreA, scoreB), status: 'finished', votingClosed: false, goalsPending: true } : m,
+        m.id === id
+          ? {
+              ...m,
+              goals: goalsForScore([], scoreA, scoreB),
+              status: 'finished',
+              votingClosed: false,
+              goalsPending: true,
+              votingDeadline: votingHours ? new Date(Date.now() + votingHours * 3600_000).toISOString() : undefined,
+            }
+          : m,
       ),
+    })),
+  /**
+   * Oylamaya ek süre verir: süre dolmuşsa ya da oylama kapatılmışsa yeniden açılır.
+   * Süre, dolmamışsa kalan süreye, dolmuşsa şu andan itibaren eklenir.
+   */
+  extendVoting: (id: string, hours: number) =>
+    set((d) => ({
+      ...d,
+      matches: d.matches.map((m) => {
+        if (m.id !== id) return m
+        const base = Math.max(Date.now(), m.votingDeadline && !m.votingClosed ? Date.parse(m.votingDeadline) : 0)
+        return { ...m, votingClosed: false, votingDeadline: new Date(base + hours * 3600_000).toISOString() }
+      }),
     })),
   /** Bitmiş maçın skorunu düzeltir. Skor değişirse gol / asistler yeniden onaya düşer. */
   setScore: (id: string, scoreA: number, scoreB: number) =>
@@ -632,6 +654,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', onFocus)
     }
   }, [rt])
+
+  // Oylama süresi dolan maç varsa o anda yenile (ratingler sunucuda açılır)
+  useEffect(() => {
+    if (!rt) return
+    const now = Date.now()
+    const next = Math.min(
+      ...data.matches.map((m) => (m.status === 'finished' && !m.votingClosed && m.votingDeadline ? Date.parse(m.votingDeadline) : Infinity)).filter((t) => t > now),
+    )
+    if (!Number.isFinite(next) || next - now > 86_400_000) return
+    const t = window.setTimeout(() => void rt.refresh(), next - now + 1500)
+    return () => window.clearTimeout(t)
+  }, [data.matches, rt])
 
   useEffect(() => {
     if (!rt) {

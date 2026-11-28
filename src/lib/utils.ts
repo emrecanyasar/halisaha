@@ -44,6 +44,23 @@ export const formatShortDate = (iso: string) =>
   parseDate(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
 
 /** Sofascore benzeri rating renk skalası */
+/** Kalan süre: "2 gün 3 sa", "5 sa 20 dk", "12 dk" (dolduysa null) */
+export const timeLeft = (iso: string, now = Date.now()): string | null => {
+  const ms = Date.parse(iso) - now
+  if (ms <= 0) return null
+  const min = Math.ceil(ms / 60_000)
+  const d = Math.floor(min / 1440)
+  const h = Math.floor((min % 1440) / 60)
+  const m = min % 60
+  if (d > 0) return `${d} gün${h ? ` ${h} sa` : ''}`
+  if (h > 0) return `${h} sa${m ? ` ${m} dk` : ''}`
+  return `${m} dk`
+}
+
+/** "Pzt 21:30" gibi kısa tarih-saat */
+export const formatDeadline = (iso: string) =>
+  new Date(iso).toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 export const ratingColor = (r: number) => {
   if (r >= 9) return '#374df5'
   if (r >= 8) return '#00adc4'

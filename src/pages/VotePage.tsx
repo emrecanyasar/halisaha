@@ -7,7 +7,7 @@ import { isRevealed, participants, sideOf } from '../lib/stats'
 import { voteScore } from '../lib/rating'
 import { GoalClaimCard } from '../components/GoalReport'
 import { ratingColor } from '../lib/utils'
-import { ATTR_KEYS, type Attributes } from '../types'
+import type { Attributes } from '../types'
 
 const DEFAULT: Attributes = { hucum: 6, teknik: 6, pas: 6, savunma: 6, fizik: 6, hiz: 6 }
 
@@ -79,7 +79,8 @@ export default function VotePage() {
   const labels = attrLabels(p?.position)
   const important = p ? keyAttrs(p.position) : []
   // Mevki için önemli özellikler önce
-  const order = p ? [...attrKeysFor(p.position)].sort((a, b) => ATTR_WEIGHTS[p.position][b] - ATTR_WEIGHTS[p.position][a]) : ATTR_KEYS
+  // FIFA kartı sırası (önemli olanlar vurgulu)
+  const order = attrKeysFor(p?.position)
   const left = targets.length - done.size
   const last = i === targets.length - 1
 
@@ -158,29 +159,38 @@ export default function VotePage() {
             </div>
           </div>
 
-          {order.map((k) => (
-            <label key={k} className="block">
-              <span className="flex items-baseline justify-between gap-2 text-sm">
-                <span>
-                  <b>{labels[k].long}</b>{' '}
-                  {important.includes(k) && <span className="rounded bg-green-100 px-1 py-px text-[10px] font-bold text-green-800">önemli</span>}{' '}
-                  <span className="text-[11px] text-muted">{labels[k].hint}</span>
+          {order.map((k) => {
+            const key = important.includes(k)
+            const w = p ? Math.round(ATTR_WEIGHTS[p.position][k] * 100) : null
+            return (
+              <label key={k} className={`block rounded-xl ${key ? 'border-2 border-green-300 bg-green-50 px-3 py-2.5' : 'px-1'}`}>
+                <span className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="mr-1.5 inline-flex items-center gap-1.5">
+                      {key && <span className="text-green-700" aria-hidden>★</span>}
+                      <b className={key ? 'text-base text-green-900' : ''}>{labels[k].long}</b>
+                    </span>
+                    {key && <span className="mr-1.5 rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">Önemli</span>}
+                    <span className={`text-[11px] ${key ? 'text-green-800' : 'text-muted'}`}>
+                      {w === null ? labels[k].hint : w > 0 ? `${labels[k].hint} · puana etkisi %${w}` : `${labels[k].hint} · bu mevkide puana etkisi yok`}
+                    </span>
+                  </span>
+                  <b className={`tabular-nums ${key ? 'text-lg' : ''}`} style={{ color: ratingColor(v[k]) }}>{v[k]}</b>
                 </span>
-                <b className="tabular-nums" style={{ color: ratingColor(v[k]) }}>{v[k]}</b>
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={10}
-                step={1}
-                value={v[k]}
-                onChange={(e) => setAttr(k, Number(e.target.value))}
-                className="mt-1 h-6 w-full cursor-pointer"
-                style={{ accentColor: '#16a34a' }}
-                aria-label={`${p?.name} ${labels[k].long}`}
-              />
-            </label>
-          ))}
+                <input
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={v[k]}
+                  onChange={(e) => setAttr(k, Number(e.target.value))}
+                  className="mt-1 h-6 w-full cursor-pointer"
+                  style={{ accentColor: key ? '#15803d' : '#16a34a' }}
+                  aria-label={`${p?.name} ${labels[k].long}`}
+                />
+              </label>
+            )
+          })}
 
           <div className="flex gap-2">
             <button type="button" className="btn-ghost flex-1 py-3" onClick={() => setIdx(Math.max(0, i - 1))} disabled={i === 0}>

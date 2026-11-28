@@ -74,6 +74,8 @@ export interface Match {
   goals: Goal[]
   /** Oylama elle kapatıldı mı? Kapandıysa ya da herkes oy verdiyse sonuçlar açılır. */
   votingClosed: boolean
+  /** Oylama bu zamanda kendiliğinden kapanır (ISO). Yönetici ek süre verebilir. */
+  votingDeadline?: string
   /** true = gol / asistler oyuncu bildirimlerinden sonra yönetici onayı bekliyor (golcüler gizli) */
   goalsPending?: boolean
   /** Yaklaşan maça katılım: oyuncu kimliği → geliyorum / gelmiyorum */

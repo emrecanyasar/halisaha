@@ -18,23 +18,27 @@ export const score = (m: Match) => ({
 
 export const matchVotes = (votes: Vote[], matchId: string) => votes.filter((v) => v.matchId === matchId)
 
+/** Oylama süresi doldu mu? */
+export const votingExpired = (m: Match) => !!m.votingDeadline && Date.now() >= Date.parse(m.votingDeadline)
+
 /** Oy durumu: kaç kişi oyunu tamamladı, ben verdim mi? (Kimin oy verdiği gösterilmez) */
 export const votingProgress = (m: Match, votes: Vote[], me?: string | null) => {
-  const srv = serverAggregates()?.matchStats[m.id]
-  if (srv) return { total: srv.total, done: srv.done, complete: srv.total > 1 && srv.done === srv.total, iVoted: srv.iVoted }
+  const agg = serverAggregates()
+  const srv = agg?.matchStats[m.id]
+  if (srv) return { total: srv.total, done: srv.done, complete: srv.total > 1 && srv.done === srv.total, iVoted: srv.iVoted, voterIds: agg?.voters[m.id] ?? [] }
   const ps = participants(m)
   const mv = matchVotes(votes, m.id)
   const done = ps.filter((voter) => {
     const targets = new Set(mv.filter((v) => v.voterId === voter).map((v) => v.targetId))
     return ps.every((t) => t === voter || targets.has(t))
   })
-  return { total: ps.length, done: done.length, complete: ps.length > 1 && done.length === ps.length, iVoted: !!me && done.includes(me) }
+  return { total: ps.length, done: done.length, complete: ps.length > 1 && done.length === ps.length, iVoted: !!me && done.includes(me), voterIds: done }
 }
 
 /** Sonuçlar açık mı? Oylama kapatıldıysa ya da herkes oy verdiyse. */
 export const isRevealed = (m: Match, votes: Vote[]) => {
   if (m.status !== 'finished') return false
-  if (m.votingClosed) return true
+  if (m.votingClosed || votingExpired(m)) return true
   const srv = serverAggregates()?.matchStats[m.id]
   if (srv) return srv.revealed
   return votingProgress(m, votes).complete
