@@ -1,4 +1,4 @@
-import { ATTR_KEYS, type AttrKey, type Position } from '../types'
+import type { AttrKey, Position } from '../types'
 
 export interface AttrLabel {
   short: string
@@ -7,14 +7,14 @@ export interface AttrLabel {
   hint: string
 }
 
-/** Saha oyuncularının 5 özelliği */
+/** Saha oyuncularının 6 özelliği (FIFA kartındaki ana başlıklar) */
 export const ATTR_LABELS: Record<AttrKey, AttrLabel> = {
-  hucum: { short: 'ŞUT', long: 'Hücum / Şut', hint: 'Şut, bitiricilik, gol yollarında etki' },
-  teknik: { short: 'TEK', long: 'Teknik', hint: 'Top kontrolü, dripling' },
-  pas: { short: 'PAS', long: 'Pas / Oyun kurma', hint: 'Pas isabeti, oyun kurma' },
-  savunma: { short: 'SAV', long: 'Savunma / İkili mücadele', hint: 'İkili mücadele, top kapma, yer tutma' },
-  fizik: { short: 'FİZ', long: 'Fizik / Kondisyon', hint: 'Kondisyon, güç, dayanıklılık' },
-  hiz: { short: 'HIZ', long: 'Hız', hint: 'Çabukluk, sprint, ilk adım' },
+  hiz: { short: 'HIZ', long: 'Hız', hint: 'Sprint, ilk adım, çabukluk' },
+  hucum: { short: 'ŞUT', long: 'Şut', hint: 'Bitiricilik, şut gücü, gol pozisyonuna girme' },
+  pas: { short: 'PAS', long: 'Pas', hint: 'Kısa ve uzun pas, oyun görüşü' },
+  teknik: { short: 'DRİ', long: 'Dribling', hint: 'Top kontrolü, adam eksiltme' },
+  savunma: { short: 'DEF', long: 'Defans', hint: 'İkili mücadele, top kapma, markaj' },
+  fizik: { short: 'FİZ', long: 'Fizik', hint: 'Güç, kondisyon, mücadele' },
 }
 
 /**
@@ -31,8 +31,16 @@ export const GK_ATTR_LABELS: Record<AttrKey, AttrLabel> = {
   hiz: { short: 'HIZ', long: 'Hız', hint: 'Çabukluk' },
 }
 
-/** Mevkide oylanan ve kartta görünen özellikler: kalecide 5, saha oyuncularında 6 (hız dahil) */
-export const attrKeysFor = (position?: Position): readonly AttrKey[] => (position === 'KL' ? ATTR_KEYS.filter((k) => k !== 'hiz') : ATTR_KEYS)
+/**
+ * Kartta, oylamada ve grafiklerde özelliklerin gösterim sırası (FIFA kartı gibi).
+ * Saha oyuncusu: HIZ, ŞUT, PAS, DRİ, DEF, FİZ. Kaleci: UÇM, ELL, VUR, REF, POZ (hız yok).
+ * Not: veri ve kadro linkleri ATTR_KEYS sırasını kullanır; bu sadece gösterim.
+ */
+export const ATTR_ORDER: readonly AttrKey[] = ['hiz', 'hucum', 'pas', 'teknik', 'savunma', 'fizik']
+const GK_ORDER: readonly AttrKey[] = ['fizik', 'teknik', 'pas', 'hucum', 'savunma']
+
+/** Mevkide oylanan ve kartta görünen özellikler, gösterim sırasıyla: kalecide 5, saha oyuncularında 6 */
+export const attrKeysFor = (position?: Position): readonly AttrKey[] => (position === 'KL' ? GK_ORDER : ATTR_ORDER)
 
 export const attrLabels = (position?: Position) => (position === 'KL' ? GK_ATTR_LABELS : ATTR_LABELS)
 

@@ -5,6 +5,7 @@ import { Icon, Sheet } from '../components/ui'
 import { ATTR_LABELS, FORMATIONS, PLAYERS_PER_SIDE_OPTIONS, TEAM_COLORS, formationLabel } from '../lib/constants'
 import { moveOnPitch } from '../lib/pitch'
 import { ATTR_KEYS } from '../types'
+import { ATTR_ORDER } from '../lib/constants'
 import AttrSlider from '../components/AttrSlider'
 import { useIsDesktop } from '../lib/hooks'
 import {
@@ -417,7 +418,7 @@ function PlayerRow({ player, open, onTap }: { player: LineupPlayer; open: boolea
         </span>
         {a ? (
           <span className="flex gap-[3px]" aria-hidden>
-            {ATTR_KEYS.map((k) => (
+            {ATTR_ORDER.map((k) => (
               <span key={k} className="block h-1 w-[22px] overflow-hidden rounded-full bg-slate-200">
                 <span className="block h-1 bg-green-400" style={{ width: `${(a[k] ?? 0) * 10}%` }} />
               </span>
@@ -438,7 +439,7 @@ function PlayerEditor({ player, onChange }: { player: LineupPlayer; onChange: (p
   const detailed = !!attrsOf(player)
   return (
     <div>
-      {ATTR_KEYS.map((k) => (
+      {ATTR_ORDER.map((k) => (
         <AttrSlider key={k} label={ATTR_LABELS[k].long} value={player.attrs?.[k] ?? 0} onChange={(v) => onChange({ attrs: { ...player.attrs, [k]: v } })} />
       ))}
       <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted">
@@ -538,7 +539,7 @@ function StrengthCompare({ s }: { s: LineupState }) {
   const b = teamStrength(s, s.teamB)
   const rows: { label: string; a: number; b: number; strong?: boolean }[] = [
     { label: 'Genel', a: a.power, b: b.power, strong: true },
-    ...ATTR_KEYS.map((k) => ({ label: ATTR_LABELS[k].long, a: a.attrs[k], b: b.attrs[k] })),
+    ...ATTR_ORDER.map((k) => ({ label: ATTR_LABELS[k].long, a: a.attrs[k], b: b.attrs[k] })),
   ]
   return (
     <div className="card p-3">
