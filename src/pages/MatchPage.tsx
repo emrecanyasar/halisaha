@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
 import Pitch, { toPitchPercent } from '../components/Pitch'
-import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
+import { Avatar, ConfirmButton, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
 import { balanceTeams, isRevealed, matchMvp, matchRatings, participants, playerSummary, score, votingProgress } from '../lib/stats'
 import { formatDayHeader, initials } from '../lib/utils'
@@ -558,6 +558,8 @@ function RatingsTab({ match }: { match: Match }) {
   const revealed = isRevealed(match, data.votes)
   const prog = votingProgress(match, data.votes, data.currentUserId)
   const ratings = matchRatings(match, data.votes)
+  const ratingsNorm = matchRatings(match, data.votes, 'z')
+  const ratingsMm = matchRatings(match, data.votes, 'mm')
   const mvp = matchMvp(match, data.votes)
   const me = data.currentUserId
   const { canEdit } = useGroupAccess(match.groupId)
@@ -628,6 +630,8 @@ function RatingsTab({ match }: { match: Match }) {
                 {r && ` · ${r.votes} oy`}
               </div>
             </div>
+            <NormTag value={ratingsNorm.get(id)?.rating} />
+            <NormTag kind="M" value={ratingsMm.get(id)?.rating} />
             <RatingBadge value={r?.rating} />
           </Link>
         )
@@ -644,6 +648,8 @@ function RatingsTab({ match }: { match: Match }) {
             <div className="text-xs font-semibold uppercase tracking-wider text-blue-700">⭐ Maçın oyuncusu</div>
             <div className="text-lg font-bold">{mvpPlayer.name}</div>
           </div>
+          <NormTag value={ratingsNorm.get(mvp.playerId)?.rating} />
+          <NormTag kind="M" value={ratingsMm.get(mvp.playerId)?.rating} />
           <RatingBadge value={mvp.rating} size="lg" />
         </Link>
       )}
@@ -659,6 +665,11 @@ function RatingsTab({ match }: { match: Match }) {
       <p className="text-center text-xs text-muted">
         Rating = maçta oynayan diğer oyuncuların verdiği kapalı oyların ortalaması. {prog.done}/{prog.total} kişi oy verdi.
       </p>
+      {ratingsNorm.size > 0 && (
+        <p className="text-center text-[11px] text-muted">
+          Karşılaştırma için: <b>N</b> (z-skor) her oy verenin ortalaması ve puan yayılımına göre, <b>M</b> (min-max) her oy verenin en düşük ve en yüksek puanına göre düzeltilmiş rating. İkisi de biri hep 6–10, diğeri 2–9 veriyorsa puanları ortak ölçeğe çevirir.
+        </p>
+      )}
       {canEdit && match.votingClosed && !prog.complete && (
         <button className="btn-ghost w-full" onClick={() => store.setVotingClosed(match.id, false)}>
           Oylamayı tekrar aç

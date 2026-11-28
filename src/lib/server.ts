@@ -13,7 +13,16 @@ export interface ServerAggregates {
   averages: Record<string, { matchId: string; date: string; time: string; votes: number; attrs: Attributes }[]>
   /** Oyuncu başına ilk değerlendirme özeti; attrs sadece yeterli değerlendirme varsa dolu */
   base: Record<string, { count: number; required: number; attrs: Attributes | null }>
+  /** Aynıları, oy verenin puanlama alışkanlığı düzeltilerek (normalize). Karşılaştırma için. */
+  averagesNorm: Record<string, { matchId: string; date: string; time: string; votes: number; attrs: Attributes }[]>
+  baseNorm: Record<string, { count: number; required: number; attrs: Attributes | null }>
+  /** Min-max normalizasyonuyla (kişinin en düşüğü 0, en yükseği 1) */
+  averagesMm: Record<string, { matchId: string; date: string; time: string; votes: number; attrs: Attributes }[]>
+  baseMm: Record<string, { count: number; required: number; attrs: Attributes | null }>
 }
+
+/** Normalizasyon yöntemi: z = z-skor (N), mm = min-max (M) */
+export type NormMode = 'z' | 'mm'
 
 let current: ServerAggregates | null = null
 let positions = new Map<string, Position>()

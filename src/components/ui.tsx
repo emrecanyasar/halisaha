@@ -17,6 +17,28 @@ export function RatingBadge({ value, size = 'md' }: { value: number | null | und
   )
 }
 
+/**
+ * Normalize edilmiş değer (oy verenlerin puanlama alışkanlığı düzeltilmiş). Karşılaştırma için
+ * asıl değerin yanında küçük gösterilir; değer yoksa hiçbir şey çizmez.
+ */
+export function NormTag({ value, digits = 1, kind = 'N', className = '' }: { value: number | null | undefined; digits?: 0 | 1; kind?: 'N' | 'M'; className?: string }) {
+  if (value == null) return null
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-0.5 rounded-md border px-1 py-px text-[10px] font-bold tabular-nums ${className}`}
+      style={{ borderColor: ratingColor(digits ? value : value / 10), color: ratingColor(digits ? value : value / 10) }}
+      title={
+        kind === 'N'
+          ? 'N (z-skor): her oy verenin ortalaması ve puan yayılımı düzeltilmiş değer'
+          : 'M (min-max): her oy verenin en düşük puanı 0, en yüksek puanı 1 sayılarak düzeltilmiş değer'
+      }
+    >
+      <span className="opacity-70">{kind}</span>
+      {digits ? value.toFixed(1) : value}
+    </span>
+  )
+}
+
 export function Avatar({ player, size = 40, color }: { player: Pick<Player, 'name' | 'number'> | undefined; size?: number; color?: string }) {
   const bg = color ?? '#334155'
   return (

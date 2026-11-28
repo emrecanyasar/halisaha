@@ -1,5 +1,5 @@
 import { ATTR_KEYS, type AppData, type Attributes, type Match, type Vote } from '../types'
-import { serverAggregates } from './server'
+import { serverAggregates, type NormMode } from './server'
 import { ATTR_WEIGHTS } from './constants'
 import type { Position } from '../types'
 
@@ -81,10 +81,14 @@ export interface RatingHistory {
   votes: number
 }
 
-export const ratingHistory = (data: AppData, playerId: string): RatingHistory => {
+/** norm: oy verenlerin puanlama alışkanlığı düzeltilmiş (normalize) hesap; sadece veritabanı modunda var */
+export const ratingHistory = (data: AppData, playerId: string, norm: NormMode | false = false): RatingHistory => {
   const player = data.players.find((p) => p.id === playerId)
   // Oy almış, sonuçları açılmış maçlar (eskiden yeniye)
-  const srv = serverAggregates()
+  const srv0 = serverAggregates()
+  const srv = srv0 && norm
+    ? { ...srv0, averages: norm === 'z' ? srv0.averagesNorm : srv0.averagesMm, base: norm === 'z' ? srv0.baseNorm : srv0.baseMm }
+    : srv0
   // Veritabanı modunda oylar gelmez; maç başına ortalamalar sunucudan gelir
   const entries = srv
     ? [...(srv.averages[playerId] ?? [])]

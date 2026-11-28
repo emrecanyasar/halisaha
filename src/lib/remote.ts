@@ -84,7 +84,7 @@ export async function fetchAll(): Promise<AppData> {
   const { data: sess } = await s.auth.getSession()
   const user = sess.session?.user ?? null
 
-  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims] = await Promise.all([
+  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims, averagesNorm, baseNorm, averagesMm, baseMm] = await Promise.all([
     s.from('players').select('*').then(check),
     s.from('groups').select('id, name, is_public, created_at').then(check),
     s.from('group_members').select('*').then(check),
@@ -99,6 +99,10 @@ export async function fetchAll(): Promise<AppData> {
     s.rpc('all_player_averages').then(check),
     s.rpc('all_player_base').then(check),
     user ? s.from('goal_claims').select('*').then(check) : Promise.resolve([]),
+    s.rpc('all_player_averages_norm').then(check),
+    s.rpc('all_player_base_norm').then(check),
+    s.rpc('all_player_averages_minmax').then(check),
+    s.rpc('all_player_base_minmax').then(check),
   ])
 
   const playerRows = players as Row[]
@@ -113,7 +117,7 @@ export async function fetchAll(): Promise<AppData> {
     att.set(a.match_id as string, m)
   }
 
-  const server: ServerAggregates = { matchStats: {}, ratings: {}, averages: {}, base: {} }
+  const server: ServerAggregates = { matchStats: {}, ratings: {}, averages: {}, base: {}, averagesNorm: {}, baseNorm: {}, averagesMm: {}, baseMm: {} }
   for (const r of stats as Row[])
     server.matchStats[r.match_id as string] = { total: num(r.total), done: num(r.done), iVoted: !!r.i_voted, revealed: !!r.revealed }
   for (const r of ratings as Row[]) (server.ratings[r.match_id as string] ??= []).push({ playerId: r.player_id as string, rating: num(r.rating), votes: num(r.votes) })
@@ -121,6 +125,14 @@ export async function fetchAll(): Promise<AppData> {
     (server.averages[r.player_id as string] ??= []).push({ matchId: r.match_id as string, date: r.match_date as string, time: r.match_time as string, votes: num(r.votes), attrs: attrsOf(r) })
   for (const r of base as Row[])
     server.base[r.player_id as string] = { count: num(r.vote_count), required: num(r.required), attrs: r.hucum == null ? null : attrsOf(r) }
+  for (const r of averagesNorm as Row[])
+    (server.averagesNorm[r.player_id as string] ??= []).push({ matchId: r.match_id as string, date: r.match_date as string, time: r.match_time as string, votes: num(r.votes), attrs: attrsOf(r) })
+  for (const r of baseNorm as Row[])
+    server.baseNorm[r.player_id as string] = { count: num(r.vote_count), required: num(r.required), attrs: r.hucum == null ? null : attrsOf(r) }
+  for (const r of averagesMm as Row[])
+    (server.averagesMm[r.player_id as string] ??= []).push({ matchId: r.match_id as string, date: r.match_date as string, time: r.match_time as string, votes: num(r.votes), attrs: attrsOf(r) })
+  for (const r of baseMm as Row[])
+    server.baseMm[r.player_id as string] = { count: num(r.vote_count), required: num(r.required), attrs: r.hucum == null ? null : attrsOf(r) }
 
   // Hesaplar: diğer kullanıcıların e-postası gelmez; sadece "hesabı var" bilgisi
   const accounts: Account[] = playerRows
