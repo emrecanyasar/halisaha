@@ -38,13 +38,17 @@ export const attrLabels = (position?: Position) => (position === 'KL' ? GK_ATTR_
 
 /**
  * Genel puanda (ve maç puanında) özelliklerin mevkiye göre ağırlığı; her satırın toplamı 1.
- * Örn. forvetin savunması genel puanı az etkiler, şutu çok etkiler.
+ * FIFA'ya sadık: FIFA 18'in mevki formüllerindeki alt özellikler bizim 6 özelliğe gruplandı
+ * ("tepki" çıkarılıp yeniden ölçeklendi; kalecide refleksin içine katıldı) ve halısaha mevkilerine
+ * harmanlandı: Atak = %50 santrfor + %25 forvet + %25 kanat, Orta saha = defansif / merkez /
+ * ofansif orta saha eşit, Defans = %70 stoper + %30 bek. Hız en fazla %10.
+ * Kaynak: fifauteam.com, FIFA 18 Player Ratings Guide.
  */
 export const ATTR_WEIGHTS: Record<Position, Record<AttrKey, number>> = {
-  ATK: { hucum: 0.4, teknik: 0.2, pas: 0.1, savunma: 0.05, fizik: 0.15, hiz: 0.1 },
-  OS: { hucum: 0.1, teknik: 0.2, pas: 0.3, savunma: 0.15, fizik: 0.15, hiz: 0.1 },
-  SAV: { hucum: 0.05, teknik: 0.1, pas: 0.15, savunma: 0.4, fizik: 0.2, hiz: 0.1 },
-  KL: { hucum: 0.25, teknik: 0.2, pas: 0.1, savunma: 0.25, fizik: 0.2, hiz: 0 },
+  ATK: { hucum: 0.45, teknik: 0.26, pas: 0.14, savunma: 0, fizik: 0.05, hiz: 0.1 },
+  OS: { hucum: 0.12, teknik: 0.22, pas: 0.38, savunma: 0.18, fizik: 0.07, hiz: 0.03 },
+  SAV: { hucum: 0, teknik: 0.05, pas: 0.09, savunma: 0.63, fizik: 0.18, hiz: 0.05 },
+  KL: { hucum: 0.32, teknik: 0.21, pas: 0.05, savunma: 0.21, fizik: 0.21, hiz: 0 },
 }
 
 /** Mevki için en önemli iki özellik (oylamada "önemli" etiketi) */
