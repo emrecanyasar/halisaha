@@ -40,6 +40,8 @@ export default function VotePage() {
   const [idx, setIdx] = useState(0)
   // Maçın oyuncusu seçimi (kendisi hariç)
   const [mvp, setMvp] = useState<string | null>(() => data.mvpVotes.find((v) => v.matchId === id && v.voterId === me)?.playerId ?? null)
+  // 1. adım: oyuncuları puanla · 2. adım: maçın oyuncusunu seç
+  const [step, setStep] = useState<'rate' | 'mvp'>('rate')
 
   if (!match) return <EmptyState title="Maç bulunamadı" />
   if (!me)
@@ -92,9 +94,14 @@ export default function VotePage() {
     setVals((x) => ({ ...x, [cur]: { ...v, [k]: n } }))
     setDone((s) => new Set(s).add(cur))
   }
+  const goStep = (st: 'rate' | 'mvp') => {
+    setStep(st)
+    window.scrollTo({ top: 0 })
+  }
   const next = () => {
     setDone((s) => new Set(s).add(cur))
     if (!last) setIdx(i + 1)
+    else if (targets.every((t) => t === cur || done.has(t))) goStep('mvp')
   }
   const submit = () => {
     store.submitVotes(match.id, me, targets.map((t) => ({ targetId: t, attrs: vals[t] ?? DEFAULT })), mvp)
@@ -119,6 +126,16 @@ export default function VotePage() {
 
         <GoalClaimCard match={match} />
 
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 text-xs font-semibold">
+          <button type="button" onClick={() => goStep('rate')} className={`rounded-lg py-2 ${step === 'rate' ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>
+            1 · Oyuncuları puanla {left === 0 && '✓'}
+          </button>
+          <button type="button" onClick={() => left === 0 && goStep('mvp')} disabled={left > 0} className={`rounded-lg py-2 disabled:opacity-50 ${step === 'mvp' ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>
+            2 · Maçın oyuncusu {mvp && '✓'}
+          </button>
+        </div>
+
+        {step === 'rate' && (<>
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs text-muted">
             <span className="font-bold text-ink">{i + 1} / {targets.length} oyuncu</span>
@@ -212,8 +229,10 @@ export default function VotePage() {
             </button>
           </div>
         </div>
+        </>)}
 
-        <div className={`card space-y-3 p-4 ${left === 0 && !mvp ? 'ring-2 ring-amber-400' : ''}`}>
+        {step === 'mvp' && (
+        <div className="card space-y-3 p-4">
           <div>
             <div className="flex items-center gap-2 font-bold">
               <Icon name="star" size={18} className="text-amber-500" filled /> Maçın oyuncusu kim?
@@ -246,12 +265,22 @@ export default function VotePage() {
               )
             })}
           </div>
+          <button type="button" className="btn-ghost w-full py-2.5" onClick={() => goStep('rate')}>
+            ← Puanlara dön
+          </button>
         </div>
+        )}
 
         <div className="sticky bottom-20 pt-1 lg:bottom-4">
-          <button className="btn-primary w-full py-3 shadow-xl" onClick={submit} disabled={left > 0 || !mvp}>
-            {left > 0 ? `${left} oyuncu daha puanla` : !mvp ? 'Maçın oyuncusunu seç' : editing ? 'Değişiklikleri kaydet' : 'Oylarımı gönder'}
-          </button>
+          {step === 'rate' ? (
+            <button className="btn-primary w-full py-3 shadow-xl" onClick={() => goStep('mvp')} disabled={left > 0}>
+              {left > 0 ? `${left} oyuncu daha puanla` : 'Devam: maçın oyuncusunu seç →'}
+            </button>
+          ) : (
+            <button className="btn-primary w-full py-3 shadow-xl" onClick={submit} disabled={left > 0 || !mvp}>
+              {!mvp ? 'Maçın oyuncusunu seç' : editing ? 'Değişiklikleri kaydet' : 'Oylarımı gönder'}
+            </button>
+          )}
         </div>
       </div>
     </div>
