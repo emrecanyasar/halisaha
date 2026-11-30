@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { JoinRequest } from '../types'
 import type { Account, AppData, Attendance, Attributes, BaseVote, Foot, Goal, GoalClaim, Group, Match, OpponentAd, PitchPos, Player, Position, TeamSide, Vote } from '../types'
 import { FORMATIONS } from '../lib/constants'
 import { CLUB_NAME, createSeedData, emptyData, withMainGroup, withPresetAccounts, withPresetMatch, withRoster, withoutSamples } from '../lib/seed'
@@ -10,7 +11,7 @@ import { dropOnPitch, moveOnPitch } from '../lib/pitch'
 import { buildGoals, goalsForScore, type Tally } from '../lib/goals'
 import { REMOTE, supabase } from '../lib/supabase'
 import { fetchAll, remote } from '../lib/remote'
-import { setPlayerPositions, setServerAggregates } from '../lib/server'
+import { setLocalMvpVotes, setPlayerPositions, setServerAggregates } from '../lib/server'
 
 /**
  * Veri katmanı.
@@ -58,7 +59,31 @@ export const migrate = (raw: unknown): AppData | null => {
     out = { ...out, version: 10, votes: (out.votes ?? []).map(withHiz), baseVotes: (out.baseVotes ?? []).map(withHiz) }
   }
   if (out.version === 10) out = { ...out, version: 11, goalClaims: [] }
-  return out.version === 11 ? (out as unknown as AppData) : null
+  if (out.version === 11) out = { ...out, version: 12, mvpVotes: [], joinRequests: [] }
+  return out.version === 12 ? (out as unknown as AppData) : null
+}
+
+/** Tarayıcı modunda oyuncu birleştirme: src'nin tüm kayıtları dst'ye geçer, src silinir (hesap dst'ye bağlanır) */
+const mergePlayers = (d: AppData, src: string, dst: string): AppData => {
+  const guest = d.players.find((p) => p.id === dst)
+  const mine = d.players.find((p) => p.id === src)
+  if (!guest || !mine) return d
+  // Kimlik ve geçmiş hesapsız kayıttan, profil bilgileri kullanıcının kendi profilinden
+  const keep = { ...guest, name: mine.name, number: mine.number, foot: mine.foot, size: mine.size, position: mine.position, position2: mine.position2, legacyRating: guest.legacyRating || mine.legacyRating }
+  const { server, ...rest } = d
+  const swapped = JSON.parse(JSON.stringify({ ...rest, players: rest.players.filter((p) => p.id !== src && p.id !== dst) }).split(src).join(dst)) as AppData
+  const uniq = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map((x) => [key(x), x])).values()]
+  return {
+    ...swapped,
+    server,
+    players: [...swapped.players, keep],
+    groups: swapped.groups.map((g) => ({ ...g, memberIds: [...new Set(g.memberIds)], adminIds: [...new Set(g.adminIds)] })),
+    votes: uniq(swapped.votes.filter((v) => v.voterId !== v.targetId), (v) => `${v.matchId}|${v.voterId}|${v.targetId}`),
+    baseVotes: uniq(swapped.baseVotes.filter((v) => v.voterId !== v.targetId), (v) => `${v.voterId}|${v.targetId}`),
+    mvpVotes: uniq(swapped.mvpVotes.filter((v) => v.voterId !== v.playerId), (v) => `${v.matchId}|${v.voterId}`),
+    goalClaims: uniq(swapped.goalClaims, (c) => `${c.matchId}|${c.playerId}`),
+    joinRequests: swapped.joinRequests.filter((r) => r.playerId !== dst || r.claimPlayerId !== dst),
+  }
 }
 
 const load = (): AppData => {
@@ -236,6 +261,7 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
         teamB: { ...m.teamB, slots: m.teamB.slots.map((s) => (s === id ? null : s)) },
       })),
       votes: d.votes.filter((v) => v.voterId !== id && v.targetId !== id),
+      mvpVotes: d.mvpVotes.filter((v) => v.voterId !== id && v.playerId !== id),
       baseVotes: d.baseVotes.filter((v) => v.voterId !== id && v.targetId !== id),
       accounts: d.accounts.filter((a) => a.playerId !== id),
       groups: d.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((x) => x !== id), adminIds: g.adminIds.filter((x) => x !== id) })),
@@ -266,7 +292,7 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
   updateMatch: (id: string, patch: Partial<Match>) =>
     set((d) => ({ ...d, matches: d.matches.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
   deleteMatch: (id: string) =>
-    set((d) => ({ ...d, matches: d.matches.filter((m) => m.id !== id), votes: d.votes.filter((v) => v.matchId !== id) })),
+    set((d) => ({ ...d, matches: d.matches.filter((m) => m.id !== id), votes: d.votes.filter((v) => v.matchId !== id), mvpVotes: d.mvpVotes.filter((v) => v.matchId !== id) })),
 
   setPlayersPerSide: (id: string, n: number) =>
     set((d) => ({
@@ -407,20 +433,27 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
       ...d,
       matches: d.matches.map((m) => (m.id === id ? { ...m, status: 'planned', votingClosed: false } : m)),
       votes: d.votes.filter((v) => v.matchId !== id),
+      mvpVotes: d.mvpVotes.filter((v) => v.matchId !== id),
     }))
     if (rt) rt.write(() => remote.reopenMatch(id))
   },
   setVotingClosed: (id: string, closed: boolean) =>
     set((d) => ({ ...d, matches: d.matches.map((m) => (m.id === id ? { ...m, votingClosed: closed } : m)) })),
 
-  /** Bir oy verenin bu maçtaki tüm oylarını kaydeder (öncekilerin yerine geçer). */
-  submitVotes: (matchId: string, voterId: string, entries: { targetId: string; attrs: Attributes }[]) => {
-    if (rt) rt.write(() => remote.submitVotes(matchId, voterId, entries))
+  /** Bir oy verenin bu maçtaki tüm oylarını ve maçın oyuncusu seçimini kaydeder (öncekilerin yerine geçer). */
+  submitVotes: (matchId: string, voterId: string, entries: { targetId: string; attrs: Attributes }[], mvpId: string | null) => {
+    if (rt)
+      rt.write(async () => {
+        // Önce MVP: özellik oyları tamamlanınca oylama kapanabilir, sonra MVP oyu reddedilir
+        if (mvpId) await remote.submitMvpVote(matchId, voterId, mvpId)
+        await remote.submitVotes(matchId, voterId, entries)
+      })
     set((d) => {
       const now = new Date().toISOString()
       const kept = d.votes.filter((v) => !(v.matchId === matchId && v.voterId === voterId))
       const fresh: Vote[] = entries.map((e) => ({ id: uid(), matchId, voterId, createdAt: now, ...e }))
-      return { ...d, votes: [...kept, ...fresh] }
+      const mvpKept = d.mvpVotes.filter((v) => !(v.matchId === matchId && v.voterId === voterId))
+      return { ...d, votes: [...kept, ...fresh], mvpVotes: mvpId ? [...mvpKept, { matchId, voterId, playerId: mvpId }] : mvpKept }
     })
   },
 
@@ -455,10 +488,13 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
     return group
   },
   /** Davet linki önizlemesi (gruba katılmadan önce) */
-  previewInvite: async (code: string): Promise<{ id: string; name: string; members: number; admins: string[] } | null> => {
+  previewInvite: async (code: string): Promise<{ id: string; name: string; members: number; admins: string[]; guests: { id: string; name: string }[] } | null> => {
     if (rt) {
       try {
-        return await remote.invitePreview(code)
+        const p = await remote.invitePreview(code)
+        if (!p) return null
+        const guests = await remote.inviteGuests(code).catch(() => [])
+        return { ...p, guests }
       } catch {
         return null
       }
@@ -466,17 +502,20 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
     const d0 = get()
     const g = d0.groups.find((x) => !x.demo && x.inviteCode === normalizeCode(code))
     if (!g) return null
-    return { id: g.id, name: g.name, members: g.memberIds.length, admins: d0.players.filter((p) => g.adminIds.includes(p.id)).map((p) => p.name) }
+    const guests = d0.players.filter((p) => g.memberIds.includes(p.id) && !d0.accounts.some((a) => a.playerId === p.id)).map((p) => ({ id: p.id, name: p.name }))
+    return { id: g.id, name: g.name, members: g.memberIds.length, admins: d0.players.filter((p) => g.adminIds.includes(p.id)).map((p) => p.name), guests }
   },
-  joinGroupByCode: async (code: string): Promise<{ ok: true; groupId: string } | { ok: false; error: string }> => {
+  /** Davet koduyla katılma isteği gönderir (zaten üyeyse doğrudan grubu döndürür). claim: "gruptaki bu hesapsız kayıt benim" önerisi */
+  joinGroupByCode: async (code: string, claim: string | null = null): Promise<{ ok: true; groupId: string; pending: boolean } | { ok: false; error: string }> => {
     const d0 = get()
     const me = d0.currentUserId
     if (!me) return { ok: false, error: 'Önce giriş yap.' }
     if (rt) {
       try {
-        const groupId = await remote.joinGroup(code)
+        const groupId = await remote.joinGroup(code, claim)
         await rt.refresh()
-        return { ok: true, groupId }
+        const member = get().groups.find((g) => g.id === groupId)?.memberIds.includes(me) ?? false
+        return { ok: true, groupId, pending: !member }
       } catch (err) {
         return { ok: false, error: errorText(err) }
       }
@@ -484,8 +523,32 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
     const c = normalizeCode(code)
     const g = d0.groups.find((x) => !x.demo && x.inviteCode === c)
     if (!g) return { ok: false, error: 'Bu kodla bir grup bulunamadı.' }
-    if (!g.memberIds.includes(me)) set((d) => ({ ...d, groups: d.groups.map((x) => (x.id === g.id ? { ...x, memberIds: [...x.memberIds, me] } : x)) }))
-    return { ok: true, groupId: g.id }
+    if (g.memberIds.includes(me)) return { ok: true, groupId: g.id, pending: false }
+    const req: JoinRequest = { groupId: g.id, playerId: me, claimPlayerId: claim ?? undefined, createdAt: new Date().toISOString() }
+    set((d) => ({ ...d, joinRequests: [...d.joinRequests.filter((r) => !(r.groupId === g.id && r.playerId === me)), req] }))
+    return { ok: true, groupId: g.id, pending: true }
+  },
+  /** Yönetici isteği onaylar; mergeInto verilirse kişi gruptaki o hesapsız oyuncuyla birleşir (maçları ve ratingi ona geçer) */
+  approveJoinRequest: async (groupId: string, playerId: string, mergeInto: string | null): Promise<string | null> => {
+    if (rt) {
+      try {
+        await remote.approveJoinRequest(groupId, playerId, mergeInto)
+        await rt.refresh()
+        return null
+      } catch (err) {
+        return errorText(err)
+      }
+    }
+    set((d) => {
+      const rest = { ...d, joinRequests: d.joinRequests.filter((r) => !(r.groupId === groupId && r.playerId === playerId)) }
+      if (!mergeInto) return { ...rest, groups: rest.groups.map((g) => (g.id === groupId && !g.memberIds.includes(playerId) ? { ...g, memberIds: [...g.memberIds, playerId] } : g)) }
+      return mergePlayers(rest, playerId, mergeInto)
+    })
+    return null
+  },
+  rejectJoinRequest: (groupId: string, playerId: string) => {
+    if (rt) rt.write(() => remote.rejectJoinRequest(groupId, playerId))
+    set((d) => ({ ...d, joinRequests: d.joinRequests.filter((r) => !(r.groupId === groupId && r.playerId === playerId)) }))
   },
   /** Üyeyi gruptan çıkarır (kendisi ayrılabilir ya da yönetici çıkarabilir). Yönetici kalmazsa ilk üye yönetici olur. */
   removeMember: (groupId: string, playerId: string) => {
@@ -532,6 +595,7 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
         groups: d.groups.filter((x) => x.id !== id),
         matches: d.matches.filter((m) => !gone.has(m.id)),
         votes: d.votes.filter((v) => !gone.has(v.matchId)),
+        mvpVotes: d.mvpVotes.filter((v) => !gone.has(v.matchId)),
       }
     })
   },
@@ -602,6 +666,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setServerAggregates(data.server ?? null)
   const positions = useMemo(() => new Map(data.players.map((p) => [p.id, p.position])), [data.players])
   setPlayerPositions(positions)
+  setLocalMvpVotes(data.server ? null : data.mvpVotes)
 
   // ---- Veritabanı senkronizasyonu ----
   const pending = useRef(0)

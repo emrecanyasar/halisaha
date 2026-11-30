@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
 import { Icon } from '../components/ui'
-import { myGroups } from '../lib/groups'
+import { myGroups, normalizeCode } from '../lib/groups'
 import { formatDayHeader } from '../lib/utils'
 
 /** Üye olunan gruplar, yeni grup kurma ve davet koduyla katılma */
@@ -12,6 +12,7 @@ export default function GroupsPage() {
   const nav = useNavigate()
   const groups = myGroups(data)
   const me = data.currentUserId!
+  const pending = data.joinRequests.filter((r) => r.playerId === me)
 
   const [name, setName] = useState('')
   const [isPublic, setIsPublic] = useState(true)
@@ -27,9 +28,10 @@ export default function GroupsPage() {
   const join = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    const r = await store.joinGroupByCode(code)
-    if (r.ok) nav(`/grup/${r.groupId}`)
-    else setError(r.error)
+    const c = normalizeCode(code)
+    if (!c) return setError('Davet kodunu yaz.')
+    // Davet sayfası grubu gösterir ve "gruptaki hesapsız kayıt benim" seçeneğini sunar
+    nav(`/katil/${c}`)
   }
 
   const nextMatch = (gid: string) =>
@@ -46,7 +48,19 @@ export default function GroupsPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="space-y-3">
-          {groups.length === 0 && (
+          {pending.map((r) => (
+            <div key={r.groupId} className="card flex items-center gap-3 border-amber-300 p-4 text-sm">
+              <Icon name="clock" size={20} className="shrink-0 text-amber-600" />
+              <span className="flex-1">
+                <b>{data.groups.find((g) => g.id === r.groupId)?.name ?? 'Grup'}</b>
+                <span className="block text-xs text-muted">Katılma isteğin yöneticinin onayını bekliyor.</span>
+              </span>
+              <button className="text-xs font-semibold text-muted hover:text-ink" onClick={() => store.rejectJoinRequest(r.groupId, me)}>
+                Geri çek
+              </button>
+            </div>
+          ))}
+          {groups.length === 0 && !pending.length && (
             <div className="card flex flex-col items-center gap-2 px-6 py-10 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand/10 text-brand">
                 <Icon name="users" size={24} />

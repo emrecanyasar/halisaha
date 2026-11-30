@@ -100,8 +100,9 @@ export default function RatingInfoPage() {
             head={['Bileşen', 'Nasıl hesaplanır']}
             rows={[
               ['Oylar', 'Maçta oynayan diğer oyuncuların verdiği puanların, mevki ağırlıklarıyla ortalaması.'],
-              ['Bonus', 'Onaylanmış gol ve asistler ile kaleci ve defans için gol yememe (aşağıda).'],
-              ['Toplam', `Oylar + bonus. Bir maçta bonus en fazla ${f2(BONUS.total)}, maç puanı en fazla 10.`],
+              ['Bonus', `Onaylanmış gol ve asistler ile kaleci ve defans için gol yememe (aşağıda). Bir maçta en fazla ${f2(BONUS.total)}.`],
+              ['Maçın oyuncusu', `Oylamanın sonunda herkes maçın oyuncusunu seçer (kendisi hariç). En çok oyu alan ${f2(BONUS.mvp)} ekstra alır; eşitlikte maç puanı yüksek olan seçilir.`],
+              ['Toplam', 'Oylar + bonus + maçın oyuncusu bonusu. Maç puanı en fazla 10.'],
             ]}
           />
           <Note>Maçın oyuncusu ve oyuncunun ortalama maç puanı bonuslu puandan hesaplanır. Gol ve asistler yönetici onaylayana kadar sayılmaz.</Note>

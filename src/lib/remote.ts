@@ -85,7 +85,7 @@ export async function fetchAll(): Promise<AppData> {
   const { data: sess } = await s.auth.getSession()
   const user = sess.session?.user ?? null
 
-  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims, averagesNorm, baseNorm, averagesMm, baseMm, voters] = await Promise.all([
+  const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims, averagesNorm, baseNorm, averagesMm, baseMm, voters, mvpOwn, mvpAll, joinReqs] = await Promise.all([
     s.from('players').select('*').then(check),
     s.from('groups').select('id, name, is_public, created_at').then(check),
     s.from('group_members').select('*').then(check),
@@ -105,6 +105,9 @@ export async function fetchAll(): Promise<AppData> {
     s.rpc('all_player_averages_minmax').then(check),
     s.rpc('all_player_base_minmax').then(check),
     s.rpc('match_voters').then(check),
+    user ? s.from('mvp_votes').select('match_id, voter_id, player_id').then(check) : Promise.resolve([]),
+    s.rpc('all_mvp_votes').then(check),
+    user ? s.from('group_join_requests').select('*').then(check) : Promise.resolve([]),
   ])
 
   const playerRows = players as Row[]
@@ -119,9 +122,10 @@ export async function fetchAll(): Promise<AppData> {
     att.set(a.match_id as string, m)
   }
 
-  const server: ServerAggregates = { matchStats: {}, ratings: {}, averages: {}, base: {}, averagesNorm: {}, baseNorm: {}, averagesMm: {}, baseMm: {}, voters: {} }
+  const server: ServerAggregates = { matchStats: {}, ratings: {}, averages: {}, base: {}, averagesNorm: {}, baseNorm: {}, averagesMm: {}, baseMm: {}, voters: {}, mvp: {} }
   for (const r of stats as Row[])
     server.matchStats[r.match_id as string] = { total: num(r.total), done: num(r.done), iVoted: !!r.i_voted, revealed: !!r.revealed }
+  for (const r of mvpAll as Row[]) (server.mvp[r.match_id as string] ??= []).push({ playerId: r.player_id as string, votes: num(r.votes) })
   for (const r of voters as Row[]) (server.voters[r.match_id as string] ??= []).push(r.player_id as string)
   for (const r of ratings as Row[]) (server.ratings[r.match_id as string] ??= []).push({ playerId: r.player_id as string, rating: num(r.rating), votes: num(r.votes) })
   for (const r of averages as Row[])
@@ -143,7 +147,7 @@ export async function fetchAll(): Promise<AppData> {
     .map((p) => ({ id: p.user_id as string, email: p.user_id === user?.id ? (user?.email ?? '') : '', passwordHash: '', playerId: p.id as string, createdAt: p.created_at as string }))
 
   return {
-    version: 11,
+    version: 12,
     players: playerRows.map(toPlayer),
     groups: (groups as Row[]).map(
       (g): Group => ({
@@ -166,6 +170,8 @@ export async function fetchAll(): Promise<AppData> {
     goalClaims: (claims as Row[]).map(
       (c): GoalClaim => ({ matchId: c.match_id as string, playerId: c.player_id as string, goals: num(c.goals), assists: num(c.assists), updatedAt: c.updated_at as string }),
     ),
+    mvpVotes: (mvpOwn as Row[]).map((v) => ({ matchId: v.match_id as string, voterId: v.voter_id as string, playerId: v.player_id as string })),
+    joinRequests: (joinReqs as Row[]).map((r) => ({ groupId: r.group_id as string, playerId: r.player_id as string, claimPlayerId: (r.claim_player_id as string) ?? undefined, createdAt: r.created_at as string })),
     opponentAds: (ads as unknown as Row[]).map(toAd),
     accounts,
     currentUserId: (me?.id as string) ?? null,
@@ -258,8 +264,18 @@ export const remote = {
   async createGroup(g: Group) {
     check(await db().rpc('create_group', { p_id: g.id, p_name: g.name, p_public: g.isPublic }))
   },
-  async joinGroup(code: string): Promise<string> {
-    return check(await db().rpc('join_group', { p_code: code })) as string
+  async joinGroup(code: string, claim: string | null): Promise<string> {
+    return check(await db().rpc('join_group', { p_code: code, p_claim: claim })) as string
+  },
+  async inviteGuests(code: string) {
+    const rows = check(await db().rpc('invite_guests', { p_code: code })) as Row[]
+    return rows.map((r) => ({ id: r.player_id as string, name: r.name as string }))
+  },
+  async approveJoinRequest(groupId: string, playerId: string, mergeInto: string | null) {
+    check(await db().rpc('approve_join_request', { g: groupId, pid: playerId, merge_into: mergeInto }))
+  },
+  async rejectJoinRequest(groupId: string, playerId: string) {
+    check(await db().from('group_join_requests').delete().eq('group_id', groupId).eq('player_id', playerId))
   },
   async invitePreview(code: string) {
     const rows = check(await db().rpc('invite_preview', { p_code: code })) as Row[]
@@ -302,6 +318,9 @@ export const remote = {
   async submitVotes(matchId: string, voterId: string, entries: { targetId: string; attrs: Attributes }[]) {
     const rows = entries.map((e) => ({ match_id: matchId, voter_id: voterId, target_id: e.targetId, ...e.attrs }))
     check(await db().from('votes').upsert(rows, { onConflict: 'match_id,voter_id,target_id' }))
+  },
+  async submitMvpVote(matchId: string, voterId: string, playerId: string) {
+    check(await db().from('mvp_votes').upsert({ match_id: matchId, voter_id: voterId, player_id: playerId, created_at: new Date().toISOString() }, { onConflict: 'match_id,voter_id' }))
   },
   async submitBaseVote(voterId: string, targetId: string, attrs: Attributes | null) {
     const a = attrs ?? { hucum: null, teknik: null, pas: null, savunma: null, fizik: null, hiz: null }

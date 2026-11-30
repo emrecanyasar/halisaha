@@ -1,4 +1,4 @@
-import type { Attributes, Position } from '../types'
+import type { Attributes, MvpVote, Position } from '../types'
 
 /**
  * Sunucudan gelen toplu değerler. Veritabanı modunda oyların kendisi tarayıcıya hiç gelmez
@@ -21,6 +21,8 @@ export interface ServerAggregates {
   /** Min-max normalizasyonuyla (kişinin en düşüğü 0, en yükseği 1) */
   averagesMm: Record<string, { matchId: string; date: string; time: string; votes: number; attrs: Attributes }[]>
   baseMm: Record<string, { count: number; required: number; attrs: Attributes | null }>
+  /** Sonuçları açılmış maçlarda oyuncu başına "maçın oyuncusu" oyu sayısı */
+  mvp: Record<string, { playerId: string; votes: number }[]>
 }
 
 /** Normalizasyon yöntemi: z = z-skor (N), mm = min-max (M) */
@@ -34,6 +36,19 @@ export const setPlayerPositions = (m: Map<string, Position>) => {
   positions = m
 }
 export const positionOf = (playerId: string) => positions.get(playerId)
+
+/** Tarayıcı (demo) modunda MVP oyları; veritabanı modunda null (sayılar ServerAggregates.mvp'den gelir) */
+let localMvp: MvpVote[] | null = null
+export const setLocalMvpVotes = (v: MvpVote[] | null) => {
+  localMvp = v
+}
+/** Maçta oyuncu başına MVP oyu sayısı (sonuçlar açılmış olmalı; çağıran kontrol eder) */
+export const mvpCounts = (matchId: string): Map<string, number> => {
+  const out = new Map<string, number>()
+  if (current) for (const r of current.mvp[matchId] ?? []) out.set(r.playerId, r.votes)
+  else for (const v of localMvp ?? []) if (v.matchId === matchId) out.set(v.playerId, (out.get(v.playerId) ?? 0) + 1)
+  return out
+}
 
 /** StoreProvider her çizimde günceller; istatistik fonksiyonları buradan okur. */
 export const setServerAggregates = (s: ServerAggregates | null) => {

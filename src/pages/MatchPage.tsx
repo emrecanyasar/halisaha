@@ -4,6 +4,7 @@ import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
 import Pitch, { toPitchPercent } from '../components/Pitch'
 import { Avatar, ConfirmButton, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
+import { BONUS } from '../lib/bonus'
 import { balanceTeams, isRevealed, matchMvp, matchRatings, participants, playerSummary, score, votingExpired, votingProgress } from '../lib/stats'
 import { formatDayHeader, formatDeadline, initials, timeLeft } from '../lib/utils'
 import { useIsDesktop } from '../lib/hooks'
@@ -664,6 +665,9 @@ function RatingsTab({ match }: { match: Match }) {
           <div className="flex-1">
             <div className="text-xs font-semibold uppercase tracking-wider text-blue-700">⭐ Maçın oyuncusu</div>
             <div className="text-lg font-bold">{mvpPlayer.name}</div>
+            <div className="text-xs text-muted">
+              {mvp.mvpVotes > 0 ? `${mvp.mvpVotes} oyla seçildi · maç puanına +${BONUS.mvp.toFixed(1).replace('.', ',')}` : 'En yüksek maç puanı (MVP oylaması yapılmadı)'}
+            </div>
           </div>
           <NormTag value={ratingsNorm.get(mvp.playerId)?.rating} />
           <NormTag kind="M" value={ratingsMm.get(mvp.playerId)?.rating} />

@@ -8,6 +8,7 @@ import { voteScore } from '../lib/rating'
 import { GoalClaimCard } from '../components/GoalReport'
 import { ratingColor } from '../lib/utils'
 import type { Attributes } from '../types'
+import { BONUS } from '../lib/bonus'
 
 const DEFAULT: Attributes = { hucum: 6, teknik: 6, pas: 6, savunma: 6, fizik: 6, hiz: 6 }
 
@@ -37,6 +38,8 @@ export default function VotePage() {
   })
   const [done, setDone] = useState<Set<string>>(() => new Set(targets.filter((t) => data.votes.some((v) => v.matchId === id && v.voterId === me && v.targetId === t))))
   const [idx, setIdx] = useState(0)
+  // Maçın oyuncusu seçimi (kendisi hariç)
+  const [mvp, setMvp] = useState<string | null>(() => data.mvpVotes.find((v) => v.matchId === id && v.voterId === me)?.playerId ?? null)
 
   if (!match) return <EmptyState title="Maç bulunamadı" />
   if (!me)
@@ -82,6 +85,7 @@ export default function VotePage() {
   // FIFA kartı sırası (önemli olanlar vurgulu)
   const order = attrKeysFor(p?.position)
   const left = targets.length - done.size
+  const editing = data.votes.some((x) => x.matchId === match.id && x.voterId === me)
   const last = i === targets.length - 1
 
   const setAttr = (k: keyof Attributes, n: number) => {
@@ -93,7 +97,7 @@ export default function VotePage() {
     if (!last) setIdx(i + 1)
   }
   const submit = () => {
-    store.submitVotes(match.id, me, targets.map((t) => ({ targetId: t, attrs: vals[t] ?? DEFAULT })))
+    store.submitVotes(match.id, me, targets.map((t) => ({ targetId: t, attrs: vals[t] ?? DEFAULT })), mvp)
     nav(`/mac/${match.id}`, { replace: true })
   }
 
@@ -105,6 +109,13 @@ export default function VotePage() {
           <Icon name="lock" size={18} className="mt-0.5 shrink-0 text-brand" />
           <p>Oyların gizli; kimse kime kaç verdiğini göremez. Her oyuncunun özelliklerini 1–10 arası puanla. Maç puanı mevkiye göre hesaplanır: forvette şut ve hız, defansta ikili mücadele daha çok sayılır. Kalecilerin özellikleri farklıdır.</p>
         </div>
+
+        {editing && (
+          <div className="flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft p-3 text-xs text-ink">
+            <Icon name="edit" size={18} className="mt-0.5 shrink-0 text-brand" />
+            <p><b>Oylarını düzenliyorsun.</b> Daha önce verdiğin puanlar ve maçın oyuncusu seçimin yüklendi. Oylama kapanana kadar istediğin kadar değiştirip yeniden gönderebilirsin.</p>
+          </div>
+        )}
 
         <GoalClaimCard match={match} />
 
@@ -202,9 +213,44 @@ export default function VotePage() {
           </div>
         </div>
 
+        <div className={`card space-y-3 p-4 ${left === 0 && !mvp ? 'ring-2 ring-amber-400' : ''}`}>
+          <div>
+            <div className="flex items-center gap-2 font-bold">
+              <Icon name="star" size={18} className="text-amber-500" filled /> Maçın oyuncusu kim?
+            </div>
+            <p className="text-xs text-muted">Bir oyuncu seç (kendin hariç). En çok oyu alan maçın oyuncusu olur ve maç puanına +{BONUS.mvp.toFixed(1).replace('.', ',')} bonus alır. Seçimin gizli kalır.</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {targets.map((t) => {
+              const tp = players.get(t)
+              const tTeam = sideOf(match, t) === 'A' ? match.teamA : match.teamB
+              const on = mvp === t
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setMvp(t)}
+                  aria-pressed={on}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-xs transition ${on ? 'border-amber-400 bg-amber-50 font-bold' : 'border-line hover:bg-surface-2'}`}
+                >
+                  <span className="relative">
+                    <Avatar player={tp} size={40} color={tTeam.color} />
+                    {on && (
+                      <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 text-white">
+                        <Icon name="star" size={11} filled />
+                      </span>
+                    )}
+                  </span>
+                  <span className="w-full truncate text-center">{tp?.name ?? 'Oyuncu'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <div className="sticky bottom-20 pt-1 lg:bottom-4">
-          <button className="btn-primary w-full py-3 shadow-xl" onClick={submit} disabled={left > 0}>
-            {left > 0 ? `${left} oyuncu daha puanla` : 'Oylarımı gönder'}
+          <button className="btn-primary w-full py-3 shadow-xl" onClick={submit} disabled={left > 0 || !mvp}>
+            {left > 0 ? `${left} oyuncu daha puanla` : !mvp ? 'Maçın oyuncusunu seç' : editing ? 'Değişiklikleri kaydet' : 'Oylarımı gönder'}
           </button>
         </div>
       </div>

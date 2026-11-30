@@ -93,6 +93,22 @@ export interface Vote {
   createdAt: string
 }
 
+/** Davet linkiyle gelen kullanıcının gruba katılma isteği; yönetici onaylar */
+export interface JoinRequest {
+  groupId: string
+  playerId: string
+  /** Kullanıcının "gruptaki bu hesapsız kayıt benim" önerisi */
+  claimPlayerId?: string
+  createdAt: string
+}
+
+/** Maç sonu "Maçın oyuncusu kim?" oyu. Kimin kimi seçtiği gösterilmez. */
+export interface MvpVote {
+  matchId: string
+  voterId: string
+  playerId: string
+}
+
 /** Oyuncunun maç sonu kendi bildirdiği gol / asist sayısı. Sadece kendisi ve yöneticiler görür. */
 export interface GoalClaim {
   matchId: string
@@ -168,7 +184,7 @@ export interface OpponentAd {
 }
 
 export interface AppData {
-  version: 11
+  version: 12
   groups: Group[]
   opponentAds: OpponentAd[]
   accounts: Account[]
@@ -177,6 +193,10 @@ export interface AppData {
   votes: Vote[]
   baseVotes: BaseVote[]
   goalClaims: GoalClaim[]
+  /** Maçın oyuncusu oyları (veritabanı modunda sadece kendi oylarım) */
+  mvpVotes: MvpVote[]
+  /** Katılma istekleri (veritabanı modunda: kendi isteklerim + yöneticisi olduğum gruplarınkiler) */
+  joinRequests: JoinRequest[]
   /** Veritabanı modunda sunucudan gelen toplu değerler (oylar tarayıcıya gelmez) */
   server?: ServerAggregates
   /** Oturum açmış kullanıcının oyuncu kimliği (null = çıkış yapılmış) */

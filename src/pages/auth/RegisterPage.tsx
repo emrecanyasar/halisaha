@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext'
 import { isValidEmail } from '../../lib/auth'
-import { isDemoPlayer } from '../../lib/groups'
 import PositionPicker from '../../components/PositionPicker'
 import type { Foot, Position } from '../../types'
 import { AuthTitle, FormError, PasswordInput, StrengthMeter } from './common'
@@ -11,13 +10,6 @@ export default function RegisterPage() {
   const { register, data } = useStore()
   const nav = useNavigate()
   const loc = useLocation()
-  const unclaimed = useMemo(
-    () =>
-      data.players
-        .filter((p) => !isDemoPlayer(p.id) && !data.accounts.some((a) => a.playerId === p.id))
-        .sort((a, b) => a.name.localeCompare(b.name, 'tr')),
-    [data.players, data.accounts],
-  )
   const [f, setF] = useState({
     name: '',
     email: '',
@@ -64,26 +56,6 @@ export default function RegisterPage() {
       <AuthTitle title="Hesap oluştur" sub="Ekibe katıl, maçlardan sonra oy ver." />
       <FormError msg={error} />
 
-      {unclaimed.length > 0 && (
-        <div className="rounded-xl border border-line bg-surface p-3">
-          <label className="label" htmlFor="claim">Ekipte zaten profilin var mı?</label>
-          <select
-            id="claim"
-            className="input"
-            value={f.claimPlayerId}
-            onChange={(e) => {
-              const p = data.players.find((x) => x.id === e.target.value)
-              setF((x) => ({ ...x, claimPlayerId: e.target.value, name: p?.name ?? x.name }))
-            }}
-          >
-            <option value="">Hayır, yeni profil oluştur</option>
-            {unclaimed.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-          <p className="mt-1.5 text-[11px] text-muted">Seçersen geçmiş maçların, ratinglerin ve özelliklerin bu hesaba bağlanır.</p>
-        </div>
-      )}
 
       <div>
         <label className="label" htmlFor="name">Ad soyad</label>

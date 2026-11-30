@@ -5,6 +5,7 @@ import MatchRow from '../components/MatchRow'
 import { Avatar, ConfirmButton, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
 import { positionText } from '../lib/constants'
 import BaseVoteBanner from '../components/BaseVoteBanner'
+import JoinRequests from '../components/JoinRequests'
 import { playerSummary } from '../lib/stats'
 import { attrColor, formatDayHeader } from '../lib/utils'
 import { membersOf } from '../lib/groups'
@@ -43,6 +44,7 @@ export default function GroupPage() {
       <PageHeader title={group.name} />
       <div className="px-4 lg:px-0">
         <GroupHeader group={group} isMember={isMember} canEdit={canEdit} />
+        {canEdit && !group.demo && <JoinRequests group={group} />}
         {isMember && !group.demo && (
           <div className="mt-3">
             <BaseVoteBanner groupId={group.id} />
@@ -112,7 +114,11 @@ function GroupHeader({ group, isMember, canEdit }: { group: Group; isMember: boo
         </div>
       )}
       {!isMember && !group.demo && (
-        <p className="mt-3 text-xs text-muted">Bu gruba katılmak için yöneticisinden davet kodu ya da linki iste.</p>
+        <p className="mt-3 text-xs text-muted">
+          {store.data.joinRequests.some((r) => r.groupId === group.id && r.playerId === store.data.currentUserId)
+            ? 'Katılma isteğin yöneticinin onayını bekliyor.'
+            : 'Bu gruba katılmak için yöneticisinden davet kodu ya da linki iste.'}
+        </p>
       )}
     </div>
   )
@@ -168,7 +174,7 @@ function MembersTab({ group, canEdit }: { group: Group; canEdit: boolean }) {
             <Icon name="plus" size={16} /> Hesapsız oyuncu ekle
           </Link>
           <p className="basis-full text-xs text-muted">
-            Arkadaşların davet linkiyle kendi hesaplarıyla katılabilir. Hesabı olmayanları buradan ekleyip kadroya koyabilirsin.
+            Arkadaşların davet linkiyle kendi hesaplarıyla katılma isteği gönderir, sen onaylarsın. Hesabı olmayanları buradan ekleyip kadroya koyabilirsin; maçlarda oy alırlar. Sonradan hesap açıp katılmak istediklerinde, isteği onaylarken hesapsız kayıtla birleştirebilirsin, ratingleri hesaplarına geçer.
           </p>
         </div>
       )}

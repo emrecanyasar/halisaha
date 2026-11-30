@@ -24,8 +24,10 @@ export const BONUS = {
   ],
   /** Gol yememe bonusunda mevki oranı */
   defenseShare: { KL: 1, SAV: 0.8, OS: 0, ATK: 0 } as Record<Position, number>,
-  /** Bir maçta toplam bonus en fazla */
+  /** Bir maçta toplam bonus en fazla (gol/asist + gol yememe) */
   total: 1,
+  /** Maçın oyuncusu seçilene ekstra (yukarıdaki sınırdan ayrı) */
+  mvp: 0.5,
 }
 
 /** Az gollü maç çarpanı: 1 golde ×6, 7 golde ×1 (arası doğrusal) */

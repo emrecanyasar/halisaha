@@ -1,8 +1,8 @@
 import { type AppData, type Attributes, type Match, type Player, type TeamSide, type Vote } from '../types'
 import { avg, round1 } from './utils'
 import { overallOf, ratingHistory, voteScore } from './rating'
-import { positionOf, serverAggregates, type NormMode } from './server'
-import { matchBonus } from './bonus'
+import { mvpCounts, positionOf, serverAggregates, type NormMode } from './server'
+import { BONUS, matchBonus } from './bonus'
 
 export const teamPlayers = (m: Match, side: TeamSide) =>
   (side === 'A' ? m.teamA : m.teamB).slots.filter((s): s is string => !!s)
@@ -51,14 +51,11 @@ export interface MatchRating {
   votes: number
 }
 
-/**
- * Maç ratingleri: oyuncuya verilen oyların mevkiye göre ağırlıklı ortalaması + maç bonusu
- * (onaylı gol/asist ve gol yememe, bkz. bonus.ts). En fazla 10. Sonuçlar açılmadıysa boş döner.
- */
-export const matchRatings = (m: Match, votes: Vote[], norm: NormMode | false = false): Map<string, MatchRating> => {
+/** Oylar + maç bonusu (MVP bonusu hariç), yuvarlanmamış */
+const ratingsBeforeMvp = (m: Match, votes: Vote[], norm: NormMode | false): Map<string, MatchRating> => {
   const out = new Map<string, MatchRating>()
   if (!isRevealed(m, votes)) return out
-  const withBonus = (pid: string, raw: number) => round1(Math.min(10, raw + matchBonus(m, pid, positionOf(pid))))
+  const withBonus = (pid: string, raw: number) => raw + matchBonus(m, pid, positionOf(pid))
   const srv = serverAggregates()
   if (norm && !srv) return out
   if (srv) {
@@ -79,10 +76,44 @@ export const matchRatings = (m: Match, votes: Vote[], norm: NormMode | false = f
   return out
 }
 
-export const matchMvp = (m: Match, votes: Vote[]) => {
-  let best: MatchRating | null = null
-  for (const r of matchRatings(m, votes).values()) if (!best || r.rating > best.rating) best = r
-  return best
+/**
+ * Maçın oyuncusu: "Maçın oyuncusu kim?" oylamasında en çok oy alan (eşitlikte maç puanı yüksek olan).
+ * Hiç MVP oyu yoksa (eski maçlar) en yüksek maç puanı; bu durumda MVP bonusu verilmez.
+ */
+const mvpPick = (m: Match, votes: Vote[]): { playerId: string; mvpVotes: number } | null => {
+  const base = ratingsBeforeMvp(m, votes, false)
+  if (!base.size) return null
+  const counts = mvpCounts(m.id)
+  let best: { playerId: string; mvpVotes: number; rating: number } | null = null
+  for (const r of base.values()) {
+    const c = counts.get(r.playerId) ?? 0
+    if (!best || c > best.mvpVotes || (c === best.mvpVotes && r.rating > best.rating)) best = { playerId: r.playerId, mvpVotes: c, rating: r.rating }
+  }
+  return best && { playerId: best.playerId, mvpVotes: best.mvpVotes }
+}
+
+/**
+ * Maç ratingleri: oyuncuya verilen oyların mevkiye göre ağırlıklı ortalaması + maç bonusu
+ * (onaylı gol/asist ve gol yememe) + maçın oyuncusuna ekstra bonus (bkz. bonus.ts). En fazla 10.
+ * Sonuçlar açılmadıysa boş döner.
+ */
+export const matchRatings = (m: Match, votes: Vote[], norm: NormMode | false = false): Map<string, MatchRating> => {
+  const out = ratingsBeforeMvp(m, votes, norm)
+  if (!out.size) return out
+  const mvp = mvpPick(m, votes)
+  for (const r of out.values()) {
+    const extra = mvp && mvp.mvpVotes > 0 && mvp.playerId === r.playerId ? BONUS.mvp : 0
+    r.rating = round1(Math.min(10, r.rating + extra))
+  }
+  return out
+}
+
+/** Maçın oyuncusu ve aldığı MVP oyu sayısı (0 = oylama yok, en yüksek puan) */
+export const matchMvp = (m: Match, votes: Vote[]): (MatchRating & { mvpVotes: number }) | null => {
+  const pick = mvpPick(m, votes)
+  if (!pick) return null
+  const r = matchRatings(m, votes).get(pick.playerId)
+  return r ? { ...r, mvpVotes: pick.mvpVotes } : null
 }
 
 /**
