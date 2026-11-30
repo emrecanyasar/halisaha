@@ -16,6 +16,7 @@ import GroupsPage from './pages/GroupsPage'
 import GroupPage from './pages/GroupPage'
 import JoinGroupPage from './pages/JoinGroupPage'
 import OpponentsPage from './pages/OpponentsPage'
+import RatingInfoPage from './pages/RatingInfoPage'
 import NewOpponentAdPage from './pages/NewOpponentAdPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
@@ -40,6 +41,7 @@ export default function App() {
         {/* Açık grupların maç listesi herkese görünür; üye sekmeleri sayfa içinde korunur */}
         <Route path="grup/:id" element={<GroupPage />} />
         <Route path="rakip" element={<OpponentsPage />} />
+        <Route path="rating-nasil" element={<RatingInfoPage />} />
         {/* Eski oyuncular sayfası artık grup sayfasındaki Üyeler / Sıralama sekmelerinde */}
         <Route path="oyuncular" element={<Navigate to="/gruplarim" replace />} />
 

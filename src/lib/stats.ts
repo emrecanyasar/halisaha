@@ -2,6 +2,7 @@ import { type AppData, type Attributes, type Match, type Player, type TeamSide, 
 import { avg, round1 } from './utils'
 import { overallOf, ratingHistory, voteScore } from './rating'
 import { positionOf, serverAggregates, type NormMode } from './server'
+import { matchBonus } from './bonus'
 
 export const teamPlayers = (m: Match, side: TeamSide) =>
   (side === 'A' ? m.teamA : m.teamB).slots.filter((s): s is string => !!s)
@@ -50,10 +51,14 @@ export interface MatchRating {
   votes: number
 }
 
-/** Maç ratingleri: oyuncuya verilen oyların (5 özelliğin ortalaması) ortalaması. Sonuçlar açılmadıysa boş döner. */
+/**
+ * Maç ratingleri: oyuncuya verilen oyların mevkiye göre ağırlıklı ortalaması + maç bonusu
+ * (onaylı gol/asist ve gol yememe, bkz. bonus.ts). En fazla 10. Sonuçlar açılmadıysa boş döner.
+ */
 export const matchRatings = (m: Match, votes: Vote[], norm: NormMode | false = false): Map<string, MatchRating> => {
   const out = new Map<string, MatchRating>()
   if (!isRevealed(m, votes)) return out
+  const withBonus = (pid: string, raw: number) => round1(Math.min(10, raw + matchBonus(m, pid, positionOf(pid))))
   const srv = serverAggregates()
   if (norm && !srv) return out
   if (srv) {
@@ -61,7 +66,7 @@ export const matchRatings = (m: Match, votes: Vote[], norm: NormMode | false = f
     const source = norm === 'z' ? srv.averagesNorm : norm === 'mm' ? srv.averagesMm : srv.averages
     for (const pid of participants(m)) {
       const e = source[pid]?.find((x) => x.matchId === m.id)
-      if (e) out.set(pid, { playerId: pid, rating: round1(voteScore(e.attrs, positionOf(pid))), votes: e.votes })
+      if (e) out.set(pid, { playerId: pid, rating: withBonus(pid, voteScore(e.attrs, positionOf(pid))), votes: e.votes })
     }
     return out
   }
@@ -69,7 +74,7 @@ export const matchRatings = (m: Match, votes: Vote[], norm: NormMode | false = f
   for (const pid of participants(m)) {
     const received = mv.filter((v) => v.targetId === pid)
     if (!received.length) continue
-    out.set(pid, { playerId: pid, rating: round1(avg(received.map((v) => voteScore(v.attrs, positionOf(pid))))), votes: received.length })
+    out.set(pid, { playerId: pid, rating: withBonus(pid, avg(received.map((v) => voteScore(v.attrs, positionOf(pid))))), votes: received.length })
   }
   return out
 }

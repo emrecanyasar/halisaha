@@ -680,7 +680,8 @@ function RatingsTab({ match }: { match: Match }) {
         </div>
       ))}
       <p className="text-center text-xs text-muted">
-        Rating = maçta oynayan diğer oyuncuların verdiği kapalı oyların ortalaması. {prog.done}/{prog.total} kişi oy verdi.
+        Rating = maçta oynayan diğer oyuncuların verdiği kapalı oyların ortalaması + gol, asist ve gol yememe bonusu. {prog.done}/{prog.total} kişi oy verdi.{' '}
+        <Link to="/rating-nasil" className="font-semibold text-brand hover:underline">Rating nasıl belirleniyor?</Link>
       </p>
       {ratingsNorm.size > 0 && (
         <p className="text-center text-[11px] text-muted">

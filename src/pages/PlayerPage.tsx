@@ -179,6 +179,13 @@ export default function PlayerPage() {
 
       </>
   )
+  const ratingInfo = (
+    <Link to="/rating-nasil" className="card flex items-center gap-3 p-4 text-sm hover:bg-surface-2">
+      <Icon name="star" className="text-brand" />
+      <span className="flex-1"><b>Rating nasıl belirleniyor?</b><span className="block text-xs text-muted">Kart puanı, maç puanı ve bonuslar</span></span>
+      <Icon name="arrow" size={16} className="text-muted" />
+    </Link>
+  )
   const formCard = (
     <>
         {/* Form */}
@@ -261,6 +268,7 @@ export default function PlayerPage() {
             {radar}
             <RatingHistoryCard h={rh} norm={rhNorm} mm={rhMm} self={isSelf} position={player.position} />
             {formCard}
+            {ratingInfo}
             {upcomingCard}
           </div>
         </div>
@@ -271,6 +279,7 @@ export default function PlayerPage() {
           {radar}
           <RatingHistoryCard h={rh} norm={rhNorm} mm={rhMm} self={isSelf} position={player.position} />
           {formCard}
+          {ratingInfo}
           {stats}
           {groupsCard}
           {history}
