@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { removeBackground } from '../lib/removeBg'
 import { Icon } from './ui'
+import { CUTOUT_FADE } from './PlayerCard'
 
 /** Kırpılan kart fotoğrafının arka planını siler, kart zemininde önizletir; kullanıcı onaylayınca kaydeder */
 export default function CutoutPreview({ blob, onBack, onSave }: { blob: Blob; onBack: () => void; onSave: (result: Blob) => void }) {
@@ -40,7 +41,7 @@ export default function CutoutPreview({ blob, onBack, onSave }: { blob: Blob; on
             className="relative mx-auto grid aspect-[9/10] w-60 place-items-end overflow-hidden rounded-2xl"
             style={{ background: 'linear-gradient(160deg,#f7e08f 0%,#e2bc58 45%,#c99a35 100%)' }}
           >
-            {url && <img src={url} alt="Arka planı silinmiş fotoğraf" className="h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,.25)]" />}
+            {url && <img src={url} alt="Arka planı silinmiş fotoğraf" className="h-full w-full object-contain object-bottom" style={CUTOUT_FADE} />}
             {!url && !error && (
               <div className="absolute inset-0 grid place-items-center text-center text-sm font-semibold text-amber-950/80">
                 Arka plan siliniyor…

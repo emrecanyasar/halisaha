@@ -2,6 +2,15 @@ import type { Attributes, Player } from '../types'
 import { attrKeysFor, attrLabels } from '../lib/constants'
 import { initials } from '../lib/utils'
 
+/** Arka plansız fotoğrafın kenar solması: altta uzun geçiş, yanlarda %6 */
+const CUTOUT_MASK = 'linear-gradient(to bottom, #000 50%, transparent 100%), linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%)'
+export const CUTOUT_FADE = {
+  maskImage: CUTOUT_MASK,
+  WebkitMaskImage: CUTOUT_MASK,
+  maskComposite: 'intersect',
+  WebkitMaskComposite: 'source-in',
+} as const
+
 /** Arka planı silinmiş (şeffaf PNG) fotoğraf mı? */
 const isCutout = (url: string) => url.startsWith('data:image/png') || /\.png(\?|$)/.test(url)
 
@@ -66,8 +75,9 @@ export default function PlayerCard({
 
         {/* oyuncu fotoğrafı; yoksa baş harfler */}
         {player.photoUrl && isCutout(player.photoUrl) ? (
-          <div className="absolute right-[6%] top-[7%] h-[48%] w-[60%]">
-            <img src={player.photoUrl} alt={player.name} className="h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,.28)]" />
+          // Uzun alt solma: alt kısım uzun bir geçişle, yanlar hafifçe kartın içinde kaybolur
+          <div className="absolute right-[6%] top-[7%] h-[48%] w-[60%]" style={CUTOUT_FADE}>
+            <img src={player.photoUrl} alt={player.name} className="h-full w-full object-contain object-bottom" />
           </div>
         ) : player.photoUrl ? (
           <div className="absolute right-[8%] top-[9%] h-[44%] w-[56%] overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)' }}>
