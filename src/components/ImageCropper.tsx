@@ -175,8 +175,14 @@ export default function ImageCropper({
             >
               {guide === 'player' && (
                 <svg viewBox="0 0 100 110" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
-                  <ellipse cx="50" cy="36" rx="17" ry="21" fill="none" stroke="rgba(255,255,255,.75)" strokeWidth="0.8" strokeDasharray="2.5 2" />
-                  <path d="M8 110 C10 82 26 70 50 69 C74 70 90 82 92 110" fill="none" stroke="rgba(255,255,255,.75)" strokeWidth="0.8" strokeDasharray="2.5 2" />
+                  {/* Vesikalık siluet: baş ve omuzlar; fotoğraftaki kişi bu şekle oturtulur */}
+                  <path
+                    d="M50 12 C38 12 31 21 31 33 C31 41 34 48 38 53 C39 56 39 59 37 62 C35 64 31 66 25 68 C14 72 7 80 5 92 L4 110 L96 110 L95 92 C93 80 86 72 75 68 C69 66 65 64 63 62 C61 59 61 56 62 53 C66 48 69 41 69 33 C69 21 62 12 50 12 Z"
+                    fill="rgba(255,255,255,.16)"
+                    stroke="rgba(255,255,255,.85)"
+                    strokeWidth="0.7"
+                    strokeDasharray="2.5 1.8"
+                  />
                 </svg>
               )}
             </div>
@@ -203,7 +209,7 @@ export default function ImageCropper({
           </div>
           <p className="text-xs text-muted">
             {guide === 'player'
-              ? 'Vesikalık gibi: fotoğrafı sürükleyerek kaydır, kaydırıcıyla yakınlaştır. Başını kesikli ovale, omuzlarını alttaki çizgiye hizala. Sonraki adımda arka plan silinir.'
+              ? 'Vesikalık gibi: fotoğrafı sürükleyerek kaydır, kaydırıcıyla yakınlaştır. Başını ve omuzlarını kesikli siluetin içine oturt. Sonraki adımda arka plan silinir.'
               : 'Fotoğrafı sürükleyerek kaydır, kaydırıcıyla yakınlaştır. Çerçevenin içi kapak olur; başlık yazıları alt kısma gelir.'}
           </p>
           {error && <p className="text-sm font-medium text-red-600">{error}</p>}

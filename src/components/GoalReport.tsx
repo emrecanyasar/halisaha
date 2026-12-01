@@ -71,11 +71,15 @@ export function GoalClaimCard({ match }: { match: Match }) {
 }
 
 /** Yönetici: oyuncu bildirimlerini skorla karşılaştırır, gerekirse düzeltir ve onaylar */
-export function GoalApproval({ match }: { match: Match }) {
+export function GoalApproval({ match, open: openProp, onOpenChange }: { match: Match; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const store = useStore()
   const { data } = store
   const players = usePlayerMap()
-  const [open, setOpen] = useState(!!match.goalsPending)
+  const [openState, setOpenState] = useState(!!match.goalsPending)
+  // open verilirse açılıp kapanmayı çağıran yönetir (düğme sahanın altında)
+  const controlled = openProp !== undefined
+  const open = controlled ? openProp : openState
+  const setOpen = (o: boolean) => (controlled ? onOpenChange?.(o) : setOpenState(o))
   const [values, setValues] = useState<Record<string, Tally>>(() => initialValues(match, data.goalClaims))
   // Yeni bildirim geldikçe (dokunulmamış satırlar için) güncelle
   const [touched, setTouched] = useState<Set<string>>(new Set())
@@ -94,7 +98,7 @@ export function GoalApproval({ match }: { match: Match }) {
   }
 
   if (!open)
-    return (
+    return controlled ? null : (
       <button className="btn-ghost w-full" onClick={() => setOpen(true)}>
         <Icon name="edit" size={16} /> Gol ve asistleri düzenle
       </button>

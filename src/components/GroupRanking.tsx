@@ -104,9 +104,9 @@ export default function GroupRanking({ group }: { group: Group }) {
         <table className="w-full min-w-[640px] text-sm tabular-nums">
           <thead>
             <tr className="bg-surface-2 text-[11px] text-muted">
-              <th scope="col" className="px-2 py-2.5 font-semibold">#</th>
-              <th scope="col" className="w-5 px-0 py-2.5" aria-label="Eğilim" />
-              <Th k="n" label="Oyuncu" title="İsim" className="text-left" />
+              <th scope="col" className="sticky left-0 z-20 w-10 min-w-10 bg-surface-2 px-2 py-2.5 font-semibold">#</th>
+              <th scope="col" className="sticky left-10 z-20 w-5 min-w-5 bg-surface-2 px-0 py-2.5" aria-label="Eğilim" />
+              <Th k="n" label="Oyuncu" title="İsim" className="sticky left-[3.75rem] z-20 bg-surface-2 text-left shadow-[4px_0_6px_-4px_rgba(15,23,42,.18)]" />
               {COLS.map((c) => (
                 <Th key={c.key} k={c.key} label={c.label} title={c.title} className="text-center" />
               ))}
@@ -118,17 +118,17 @@ export default function GroupRanking({ group }: { group: Group }) {
             {sorted.map((r, i) => (
               <tr
                 key={r.id}
-                className={`${r.id === me ? 'bg-blue-50/70' : ''} ${r.played ? '' : 'text-muted opacity-50 grayscale'}`}
+                className={`${r.id === me ? 'bg-blue-50' : ''} ${r.played ? '' : 'text-muted opacity-50 grayscale'}`}
                 title={r.played ? undefined : 'Henüz bu grupta maç yapmadı'}
               >
-                <td className="px-2 py-2 text-center">
+                <td className={`sticky left-0 z-10 w-10 min-w-10 px-2 py-2 text-center ${r.id === me ? 'bg-blue-50' : 'bg-surface'}`}>
                   {r.played ? (
                     <span className={`inline-grid h-6 min-w-6 place-items-center rounded-md px-1 text-xs font-extrabold ${rankCls(i)}`}>{i + 1}</span>
                   ) : (
                     <span className="text-xs">–</span>
                   )}
                 </td>
-                <td className="px-0 py-2 text-center text-xs font-black">
+                <td className={`sticky left-10 z-10 w-5 min-w-5 px-0 py-2 text-center text-xs font-black ${r.id === me ? 'bg-blue-50' : 'bg-surface'}`}>
                   {r.trend > 0.005 ? (
                     <span className="text-green-600" title={`Son maçta +${r.trend.toFixed(2)}`}>▲</span>
                   ) : r.trend < -0.005 ? (
@@ -137,10 +137,11 @@ export default function GroupRanking({ group }: { group: Group }) {
                     <span className="text-slate-400">–</span>
                   )}
                 </td>
-                <td className="px-2 py-2">
+                {/* Sıra, eğilim ve isim sütunları yana kaydırırken sabit kalır (telefon) */}
+                <td className={`sticky left-[3.75rem] z-10 px-2 py-2 shadow-[4px_0_6px_-4px_rgba(15,23,42,.18)] ${r.id === me ? 'bg-blue-50' : 'bg-surface'}`}>
                   <Link to={`/oyuncu/${r.id}`} className="flex items-center gap-2 font-semibold hover:underline">
                     <Avatar player={data.players.find((p) => p.id === r.id)} size={26} />
-                    <span className="max-w-40 truncate">{r.name}</span>
+                    <span className="max-w-24 truncate sm:max-w-40">{r.name}</span>
                     <span className="text-[10px] font-bold text-muted">{r.position}</span>
                   </Link>
                 </td>

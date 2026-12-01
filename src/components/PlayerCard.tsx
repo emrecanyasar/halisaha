@@ -12,7 +12,7 @@ export const CUTOUT_FADE = {
 } as const
 
 /** Arka planı silinmiş (şeffaf PNG) fotoğraf mı? */
-const isCutout = (url: string) => url.startsWith('data:image/png') || /\.png(\?|$)/.test(url)
+export const isCutout = (url: string) => url.startsWith('data:image/png') || /\.png(\?|$)/.test(url)
 
 /** Genel ratinge göre kart seviyesi (FIFA'daki bronz / gümüş / altın gibi); ovr = rating × 10 */
 export const cardTier = (ovr: number | null) => {

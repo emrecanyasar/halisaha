@@ -1,20 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from 'react'
 import type { Match, PitchPos, Player, TeamSide } from '../types'
 import { clamp, formatDayHeader, initials, ratingColor } from '../lib/utils'
 import { dropTargetOf, slotPos } from '../lib/pitch'
+import { isCutout } from './PlayerCard'
 
 /**
  * Stadyum gecesi sahası: yandan, orta açıdan perspektif; A takımı solda, B sağda.
  * Kadro verisi bugünkü dikey saha koordinatlarında tutulur (x: genişlik, y: uzunluk, A alt yarı);
  * burada yatay gösterime çevrilir: yatay X = 100 − y, yatay Y = x.
  * Sahne 960 px genişlikte çizilir ve bulunduğu alana göre ölçeklenir.
+ * Dar ekranda (telefon) saha dikey çizilir: kale arkasından bakış, A altta, B üstte; koordinatlar doğrudan kullanılır.
  */
 
-const DW = 960 // sahne tasarım genişliği
-const W = 900, H = 420 // saha düzlemi
-const TILT = 50
-const COS = Math.cos((TILT * Math.PI) / 180)
+type Mode = 'h' | 'v'
+const GEO = {
+  h: { dw: 960, w: 900, h: 420, tilt: 50, persp: 1100, top: 48 },
+  v: { dw: 360, w: 320, h: 500, tilt: 32, persp: 800, top: 18 },
+} as const
 const MIN_SCALE = 0.6
+/** Bu genişliğin altında saha dikey çizilir */
+const VERTICAL_BELOW = 640
 
 interface Props {
   match: Match
@@ -32,6 +37,8 @@ interface Props {
   mvpId?: string | null
   goalsBy?: Map<string, number>
   assistsBy?: Map<string, number>
+  /** Sahanın altında, iki takımın gol-asist listesinin ortasında gösterilecek düğmeler */
+  footer?: ReactNode
 }
 
 /** Ekran noktasını (perspektifli) saha düzleminde dikey saha yüzdesine çevirir */
@@ -51,9 +58,12 @@ export const toStadiumPercent = (plane: HTMLElement, clientX: number, clientY: n
   })
   const h = solve8(A, b)
   const d = h[6]! * clientX + h[7]! * clientY + 1
-  const X = (h[0]! * clientX + h[1]! * clientY + h[2]!) / d // yatay: 0 sol kale → 100 sağ kale
-  const Y = (h[3]! * clientX + h[4]! * clientY + h[5]!) / d // yatay: 0 uzak kenar → 100 yakın kenar
-  return { x: clamp(Y, 5, 95), y: clamp(100 - X, 4, 96) }
+  const X = (h[0]! * clientX + h[1]! * clientY + h[2]!) / d
+  const Y = (h[3]! * clientX + h[4]! * clientY + h[5]!) / d
+  // Dikey (telefon): düzlem koordinatı = kayıtlı koordinat
+  if (plane.dataset.mode === 'v') return { x: clamp(X, 5, 95), y: clamp(Y, 4, 96) }
+  // Yatay: X 0 sol kale → 100 sağ kale, Y 0 uzak kenar → 100 yakın kenar
+  return { x: clamp(fromPlaneY(Y), 5, 95), y: clamp(100 - X, 4, 96) }
 }
 
 /** 8 bilinmeyenli doğrusal sistem (perspektif dönüşümü / homografi) */
@@ -73,6 +83,21 @@ function solve8(A: number[][], b: number[]) {
   return M.map((r, i) => r[n]! / r[i]!)
 }
 
+/**
+ * Kayıtlı enine konum (0-100) → saha düzlemindeki konum. Perspektifte saha uzak kenara doğru sıkıştığı ve
+ * oyuncular ayakta durduğu için dizilişler üstte toplanmış görünür; gösterimde yayılım %20 artırılıp hafif aşağı kaydırılır.
+ */
+const SPREAD = 1.2, SHIFT = 3
+/**
+ * Oyuncunun duruş noktası saha düzleminde izleyiciye doğru bu kadar (düzlem pikseli) kaydırılır; ekranda ~21 px aşağı
+ * görünür, figür zeminin üstünde kalır. Üste kayık görünmesin diye.
+ */
+const FIGURE_DROP = 34
+/** Dikey sahada (telefon) duruş noktası kaydırması */
+const FIGURE_DROP_V = 10
+const toPlaneY = (x: number) => clamp(50 + SHIFT + (x - 50) * SPREAD, 3, 97)
+const fromPlaneY = (y: number) => 50 + (y - 50 - SHIFT) / SPREAD
+
 const shortName = (name: string) => (name.length <= 12 ? name : name.split(' ')[0]!)
 const DRAG_THRESHOLD = 6
 
@@ -84,6 +109,8 @@ interface DragState {
   startY: number
   moved: boolean
   pos: PitchPos
+  /** Tutulan nokta ile oyuncunun ayak noktası arasındaki fark: sürüklerken forma parmağın altında kalır */
+  offset: PitchPos
 }
 
 function Jersey({ fill, light }: { fill: string; light: boolean }) {
@@ -96,6 +123,28 @@ function Jersey({ fill, light }: { fill: string; light: boolean }) {
         strokeWidth="2"
         strokeLinejoin="round"
       />
+    </svg>
+  )
+}
+
+function PitchSvgV() {
+  return (
+    <svg viewBox="0 0 600 1200" preserveAspectRatio="none" className="h-full w-full" aria-hidden>
+      {Array.from({ length: 12 }, (_, i) => (
+        <rect key={i} x="0" y={i * 100} width="600" height="100" fill={i % 2 ? '#2f9e44' : '#37b24d'} />
+      ))}
+      <g fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="6">
+        <rect x="20" y="20" width="560" height="1160" />
+        <line x1="20" y1="600" x2="580" y2="600" />
+        <circle cx="300" cy="600" r="85" />
+        <rect x="150" y="20" width="300" height="150" />
+        <rect x="150" y="1030" width="300" height="150" />
+        <rect x="230" y="20" width="140" height="55" />
+        <rect x="230" y="1125" width="140" height="55" />
+        <rect x="255" y="4" width="90" height="16" />
+        <rect x="255" y="1180" width="90" height="16" />
+      </g>
+      <circle cx="300" cy="600" r="7" fill="#fff" />
     </svg>
   )
 }
@@ -124,12 +173,15 @@ function PitchSvg() {
   )
 }
 
-export default function StadiumPitch({ match, players, editable, onSlotClick, onMove, pitchRef, highlight, generals, ratings, mvpId, goalsBy, assistsBy }: Props) {
+export default function StadiumPitch({ match, players, editable, onSlotClick, onMove, pitchRef, highlight, generals, ratings, mvpId, goalsBy, assistsBy, footer }: Props) {
   const innerRef = useRef<HTMLDivElement>(null)
   const plane = pitchRef ?? innerRef
   const wrapRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
+  const [mode, setMode] = useState<Mode>('h')
+  const geo = GEO[mode]
+  const vert = mode === 'v'
   const [stageH, setStageH] = useState(600)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hint, setHint] = useState<string | null>(null)
@@ -143,8 +195,16 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
   useLayoutEffect(() => {
     const fit = () => {
       if (!wrapRef.current || !stageRef.current) return
-      // Telefonda çok küçülmesin: en az %60; sığmazsa yana kayar
-      setScale(Math.max(MIN_SCALE, wrapRef.current.clientWidth / DW))
+      const w = wrapRef.current.clientWidth
+      if (w < VERTICAL_BELOW) {
+        // Telefon: dikey saha, genişliğe sığar (çok büyümesin)
+        setMode('v')
+        setScale(Math.min(1.3, w / GEO.v.dw))
+      } else {
+        // Yatay saha; çok küçülmesin: en az %60, sığmazsa yana kayar
+        setMode('h')
+        setScale(Math.max(MIN_SCALE, w / GEO.h.dw))
+      }
       setStageH(stageRef.current.offsetHeight)
     }
     fit()
@@ -176,7 +236,9 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
   const onDown = (e: RPointerEvent, side: TeamSide, index: number, current: PitchPos, filled: boolean) => {
     if (!editable) return
     if (filled) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-    update({ key: `${side}-${index}`, side, index, startX: e.clientX, startY: e.clientY, moved: false, pos: current })
+    const grab = plane.current ? toStadiumPercent(plane.current, e.clientX, e.clientY) : current
+    const offset = { x: current.x - grab.x, y: current.y - grab.y }
+    update({ key: `${side}-${index}`, side, index, startX: e.clientX, startY: e.clientY, moved: false, pos: current, offset })
   }
   const onPointerMove = (e: RPointerEvent) => {
     const d = dragRef.current
@@ -185,7 +247,8 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
     if (!team.slots[d.index]) return
     const moved = d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > DRAG_THRESHOLD
     if (!moved) return
-    update({ ...d, moved, pos: toStadiumPercent(plane.current, e.clientX, e.clientY) })
+    const p = toStadiumPercent(plane.current, e.clientX, e.clientY)
+    update({ ...d, moved, pos: { x: clamp(p.x + d.offset.x, 5, 95), y: clamp(p.y + d.offset.y, 4, 96) } })
   }
   const onUp = () => {
     const d = dragRef.current
@@ -209,7 +272,7 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
       </span>
     )
     return (
-      <span className="flex items-center gap-2 text-[17px] font-bold uppercase tracking-wide">
+      <span className={`flex items-center font-bold uppercase tracking-wide ${vert ? 'gap-1 text-[13px]' : 'gap-2 text-[17px]'}`}>
         {right ? <>{av}{team.name}{sw}</> : <>{sw}{team.name}{av}</>}
       </span>
     )
@@ -220,14 +283,15 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
       .filter((id): id is string => !!id && ((goalsBy?.get(id) ?? 0) > 0 || (assistsBy?.get(id) ?? 0) > 0))
       .sort((a, b) => (goalsBy?.get(b) ?? 0) - (goalsBy?.get(a) ?? 0) || (assistsBy?.get(b) ?? 0) - (assistsBy?.get(a) ?? 0))
 
-  const lift = Math.round(H * (1 - COS) - 10)
+  const cos = Math.cos((geo.tilt * Math.PI) / 180)
+  const lift = Math.round(geo.h * (1 - cos) - 10)
   return (
     <div ref={wrapRef} className="relative overflow-x-auto overflow-y-hidden rounded-2xl" style={{ height: stageH * scale }}>
-      <div className="relative" style={{ width: DW * scale, height: stageH * scale }}>
+      <div className="relative mx-auto" style={{ width: geo.dw * scale, height: stageH * scale }}>
       <div
         ref={stageRef}
         className="absolute left-0 top-0 select-none overflow-hidden text-white"
-        style={{ width: DW, transform: `scale(${scale})`, transformOrigin: '0 0', background: 'radial-gradient(120% 70% at 50% 0%, #1e3a8a 0%, #0b1530 55%, #050a18 100%)' }}
+        style={{ width: geo.dw, transform: `scale(${scale})`, transformOrigin: '0 0', background: 'radial-gradient(120% 70% at 50% 0%, #1e3a8a 0%, #0b1530 55%, #050a18 100%)' }}
       >
         {/* tribün ve ışıklar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-44" style={{ background: 'repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 3px, transparent 3px 9px), linear-gradient(180deg, rgba(255,255,255,.06), transparent)' }} />
@@ -235,31 +299,32 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
         <span className="pointer-events-none absolute -top-12 right-[7%] h-52 w-52" style={{ background: 'radial-gradient(circle, rgba(255,255,240,.55), transparent 65%)' }} />
 
         {/* ışıklı tabela */}
-        <div className="relative z-10 mx-auto mt-3.5 flex w-max items-center gap-5 rounded-xl border border-white/10 px-4 py-2 shadow-[0_10px_30px_rgba(0,0,0,.5)]" style={{ background: 'linear-gradient(180deg, #0b1220, #050a14)', fontFamily: '"Oswald", "Arial Narrow", "Roboto Condensed", "Inter", system-ui, sans-serif' }}>
+        <div className={`relative z-10 mx-auto flex w-max items-center rounded-xl border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,.5)] ${vert ? 'mt-2.5 max-w-[96%] gap-2.5 px-2.5 py-1.5' : 'mt-3.5 gap-5 px-4 py-2'}`} style={{ background: 'linear-gradient(180deg, #0b1220, #050a14)', fontFamily: '"Oswald", "Arial Narrow", "Roboto Condensed", "Inter", system-ui, sans-serif' }}>
           <TeamName side="A" />
-          <div className="min-w-32 text-center">
+          <div className={`text-center ${vert ? 'min-w-20' : 'min-w-32'}`}>
             {finished ? (
               <div className="text-[32px] leading-none text-amber-200 [text-shadow:0_0_12px_rgba(253,230,138,.5)]">{scoreA} – {scoreB}</div>
             ) : (
               <div className="text-[22px] leading-none text-emerald-200 [text-shadow:0_0_10px_rgba(167,243,208,.45)]">{match.time}</div>
             )}
-            <small className="mt-1 block font-sans text-[10px] uppercase tracking-[.12em] text-white/65">
+            <small className={`mt-1 block font-sans uppercase tracking-[.12em] text-white/65 ${vert ? 'text-[8px]' : 'text-[10px]'}`}>
               {finished ? `Maç sonu · ${formatDayHeader(match.date)}` : `${formatDayHeader(match.date)} · ${match.playersPerSide}v${match.playersPerSide}`}
             </small>
-            {!finished && match.venue && <small className="block font-sans text-[10px] uppercase tracking-[.12em] text-white/65">{match.venue}</small>}
+            {!finished && match.venue && <small className={`block font-sans uppercase tracking-[.12em] text-white/65 ${vert ? 'text-[8px]' : 'text-[10px]'}`}>{match.venue}</small>}
           </div>
           <TeamName side="B" right />
         </div>
 
         {/* saha */}
-        <div className="relative mt-12" style={{ perspective: 1100, perspectiveOrigin: '50% 0%', height: Math.round(H * COS + 120) }}>
+        <div className="relative" style={{ marginTop: geo.top, perspective: geo.persp, perspectiveOrigin: '50% 0%', height: Math.round(geo.h * cos + 30) }}>
           <div
             ref={plane}
+            data-mode={mode}
             className="relative mx-auto"
-            style={{ width: W, height: H, transformStyle: 'preserve-3d', transformOrigin: '50% 100%', transform: `translateY(${-lift}px) rotateX(${TILT}deg)` }}
+            style={{ width: geo.w, height: geo.h, transformStyle: 'preserve-3d', transformOrigin: '50% 100%', transform: `translateY(${-lift}px) rotateX(${geo.tilt}deg)` }}
           >
             <div className={`absolute inset-0 overflow-hidden rounded-md shadow-[0_30px_60px_rgba(0,0,0,.45)] ${highlight ? 'ring-[6px] ring-amber-300/70' : ''}`}>
-              <PitchSvg />
+              {vert ? <PitchSvgV /> : <PitchSvg />}
             </div>
             {[{ l: 0, t: 0 }, { l: 100, t: 0 }, { l: 100, t: 100 }, { l: 0, t: 100 }].map((c, i) => (
               <span key={i} data-corner={i} className="absolute h-px w-px" style={{ left: `${c.l}%`, top: `${c.t}%` }} />
@@ -279,7 +344,7 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                 const g = pid ? goalsBy?.get(pid) ?? 0 : 0
                 const a = pid ? assistsBy?.get(pid) ?? 0 : 0
                 return (
-                  <div key={key} className="absolute" style={{ left: `${100 - at.y}%`, top: `${at.x}%`, transformStyle: 'preserve-3d', zIndex: dragging ? 30 : Math.round(at.x) }}>
+                  <div key={key} className="absolute" style={{ ...(vert ? { left: `${at.x}%`, top: `calc(${at.y}% + ${FIGURE_DROP_V}px)` } : { left: `${100 - at.y}%`, top: `calc(${toPlaneY(at.x)}% + ${FIGURE_DROP}px)` }), transformStyle: 'preserve-3d', zIndex: dragging ? 130 : Math.round(vert ? at.y : at.x) }}>
                     <span className="absolute h-[11px] w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/40 blur-[2px]" />
                     <div
                       role={editable ? 'button' : undefined}
@@ -291,16 +356,28 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                       onPointerCancel={() => update(null)}
                       onKeyDown={(e) => editable && (e.key === 'Enter' || e.key === ' ') && onSlotClick?.(side, i)}
                       className={`absolute bottom-0 left-0 flex flex-col items-center ${editable ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
-                      style={{ transform: `translateX(-50%) rotateX(${-TILT}deg)`, transformOrigin: '50% 100%' }}
+                      style={{ transform: `translateX(-50%) rotateX(${-geo.tilt}deg)`, transformOrigin: '50% 100%' }}
                     >
                       {p ? (
                         <span
                           className={`relative grid h-[45px] w-12 place-items-center transition-transform ${dragging ? 'scale-110' : ''} ${isTarget ? 'scale-110' : ''} ${dragging && crossing ? 'opacity-60' : ''}`}
                           style={{ color: light ? '#0f172a' : '#fff' }}
                         >
-                          <Jersey fill={team.color} light={light} />
+                          {p.photoUrl && isCutout(p.photoUrl) ? (
+                            // Arka plansız kart fotoğrafı: sadece kişi, altta takım renginde ince çizgi
+                            <>
+                              <img src={p.photoUrl} alt="" draggable={false} className="pointer-events-none absolute bottom-0 left-1/2 h-[58px] w-[54px] max-w-none -translate-x-1/2 object-contain object-bottom drop-shadow-[0_6px_6px_rgba(0,0,0,.5)]" />
+                              <span className="absolute -bottom-0.5 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full" style={{ background: team.color, boxShadow: light ? 'inset 0 0 0 1px #94a3b8' : undefined }} />
+                            </>
+                          ) : p.photoUrl ? (
+                            <img src={p.photoUrl} alt="" draggable={false} className="pointer-events-none h-11 w-11 rounded-full border-[3px] object-cover shadow-[0_6px_10px_rgba(0,0,0,.5)]" style={{ borderColor: team.color, objectPosition: '50% 28%' }} />
+                          ) : (
+                            <>
+                              <Jersey fill={team.color} light={light} />
+                              <b className="relative mt-1 text-[15px]" style={{ fontFamily: '"Oswald", "Arial Narrow", "Roboto Condensed", "Inter", system-ui, sans-serif' }}>{p.number || initials(p.name)}</b>
+                            </>
+                          )}
                           {isTarget && <span className="absolute -inset-1 rounded-full ring-4 ring-amber-300" />}
-                          <b className="relative mt-1 text-[15px]" style={{ fontFamily: '"Oswald", "Arial Narrow", "Roboto Condensed", "Inter", system-ui, sans-serif' }}>{p.number || initials(p.name)}</b>
                           {(gen ?? r) != null && (
                             <span className="absolute -right-2.5 bottom-0.5 rounded px-1 text-[9px] font-black leading-[1.35] text-white" style={{ background: ratingColor((gen ?? r)!) }}>
                               {(gen ?? r)!.toFixed(1)}
@@ -331,9 +408,10 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
         </div>
 
         {/* maç sonu: gol ve asistler, her takım kendi tarafında */}
-        {finished && (goalsBy?.size || assistsBy?.size) ? (
-          <div className="relative z-10 grid grid-cols-2 gap-6 px-6 pb-4 text-xs">
-            {(['A', 'B'] as const).map((side) => (
+        {finished || footer ? (
+          <div className={`relative z-10 grid items-start text-xs ${vert ? 'grid-cols-2 gap-x-4 gap-y-3 px-4 pb-3' : 'grid-cols-[1fr_auto_1fr] gap-6 px-6 pb-4'}`}>
+            {(['A', 'B'] as const).flatMap((side) => [
+              ...(side === 'B' && !vert ? [<div key="footer" className="flex flex-col items-center gap-2 self-center">{footer}</div>] : []),
               <div key={side} className={`flex flex-col gap-0.5 ${side === 'B' ? 'items-end text-right' : ''}`}>
                 <h5 className="mb-0.5 text-[10px] font-semibold uppercase tracking-[.12em] text-white/55">{(side === 'A' ? match.teamA : match.teamB).name} · gol ve asist</h5>
                 {goalList(side).map((id) => (
@@ -344,8 +422,9 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                   </span>
                 ))}
                 {goalList(side).length === 0 && <span className="text-white/50">—</span>}
-              </div>
-            ))}
+              </div>,
+            ])}
+            {vert && footer && <div className="col-span-2 flex flex-wrap justify-center gap-2">{footer}</div>}
           </div>
         ) : (
           <div className="h-3" />

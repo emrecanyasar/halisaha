@@ -17,6 +17,8 @@ export default function MatchPage() {
   const match = data.matches.find((m) => m.id === id)
   const { group, canEdit, isMember } = useGroupAccess(match?.groupId)
   const [editOpen, setEditOpen] = useState(false)
+  const [votersOpen, setVotersOpen] = useState(false)
+  const [goalEdit, setGoalEdit] = useState(!!match?.goalsPending)
 
   if (!match)
     return (
@@ -27,6 +29,7 @@ export default function MatchPage() {
     )
 
   const finished = match.status === 'finished'
+  const prog = votingProgress(match, data.votes, data.currentUserId)
   return (
     <div>
       <PageHeader
@@ -39,6 +42,11 @@ export default function MatchPage() {
               ) : (
                 <span className="hidden rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-muted sm:inline">{group.name}</span>
               ))}
+            {finished && prog.total > 0 && (
+              <button className="btn-ghost py-2" onClick={() => setVotersOpen(true)} title="Oylamaya kim katıldı">
+                <Icon name="vote" size={16} /> {prog.done}/{prog.total}
+              </button>
+            )}
             {canEdit && (
               <button className="btn-ghost py-2" onClick={() => setEditOpen(true)}>
                 <Icon name="edit" size={16} /> Düzenle
@@ -50,17 +58,40 @@ export default function MatchPage() {
       <div className="px-4 lg:px-0">
         <LineupTab
           match={match}
-          asideTop={finished ? <PostAside match={match} /> : <PreAside match={match} />}
+          asideTop={finished ? <PostAside match={match} goalEdit={goalEdit} setGoalEdit={setGoalEdit} /> : <PreAside match={match} />}
+          pitchFooter={
+            finished && canEdit ? (
+              <>
+                {!goalEdit && (
+                  <button
+                    className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/20"
+                    onClick={() => {
+                      setGoalEdit(true)
+                      window.setTimeout(() => document.getElementById('gol-onayi')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                    }}
+                  >
+                    <Icon name="edit" size={16} /> Gol ve asistleri düzenle
+                  </button>
+                )}
+                <Link to={`/mac/${match.id}/sonuc`} className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/20">
+                  <Icon name="edit" size={16} /> Skoru düzenle
+                </Link>
+              </>
+            ) : undefined
+          }
           asideBottom={
             finished ? (
-              <div className="card p-4">
-                <div className="mb-3 font-bold">Ratingler</div>
+              <div>
+                <h2 className="mb-3 text-lg font-bold">Ratingler</h2>
                 <RatingsTab match={match} />
               </div>
             ) : null
           }
         />
       </div>
+      <Sheet open={votersOpen} onClose={() => setVotersOpen(false)} title="Oylamaya katılım">
+        <VotersList match={match} voterIds={prog.voterIds} closed={isRevealed(match, data.votes)} />
+      </Sheet>
       <Sheet open={editOpen} onClose={() => setEditOpen(false)} title="Maçı düzenle">
         <InfoEdit match={match} />
       </Sheet>
@@ -84,31 +115,25 @@ function PreAside({ match }: { match: Match }) {
 }
 
 /** Maç sonu sağ sütun: gol/asist bildirimi ve onayı, skoru düzenleme */
-function PostAside({ match }: { match: Match }) {
-  const { canEdit } = useGroupAccess(match.groupId)
+function PostAside({ match, goalEdit, setGoalEdit }: { match: Match; goalEdit: boolean; setGoalEdit: (open: boolean) => void }) {
   return (
-    <div className="space-y-4">
+    <div id="gol-onayi" className="space-y-4 empty:hidden">
       {match.goalsPending && match.goals.length > 0 && (
         <p className="rounded-xl bg-surface-2 p-3 text-xs text-muted">Golcüler ve asistler, oyuncuların bildirimi ve yönetici onayından sonra sahada görünecek.</p>
       )}
-      <GoalPanels match={match} />
-      {canEdit && (
-        <Link to={`/mac/${match.id}/sonuc`} className="btn-ghost w-full">
-          <Icon name="edit" size={16} /> Skoru düzenle
-        </Link>
-      )}
+      <GoalPanels match={match} open={goalEdit} onOpenChange={setGoalEdit} />
     </div>
   )
 }
 
 /** Maç sonu gol / asist: oyuncunun kendi bildirimi ve yöneticinin onayı */
-function GoalPanels({ match }: { match: Match }) {
+function GoalPanels({ match, open, onOpenChange }: { match: Match; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { canEdit } = useGroupAccess(match.groupId)
   if (match.status !== 'finished') return null
   return (
     <>
       <GoalClaimCard match={match} />
-      {canEdit && <GoalApproval key={match.goalsPending ? 'bekliyor' : 'onayli'} match={match} />}
+      {canEdit && <GoalApproval key={match.goalsPending ? 'bekliyor' : 'onayli'} match={match} open={open} onOpenChange={onOpenChange} />}
     </>
   )
 }
@@ -158,11 +183,11 @@ function Attendance({ match }: { match: Match }) {
 }
 
 /**
- * Maç sayfasının gövdesi: solda stadyum sahası (sürükle-bırak kadro), sağda kartlar:
+ * Maç sayfasının gövdesi: üstte tam genişlikte stadyum sahası (sürükle-bırak kadro), altında kartlar:
  * `asideTop`, kadro ayarları ve kadroda olmayanlar (yönetici, maç önü), `asideBottom`.
- * Telefonda alt alta.
+ * Masaüstünde kartlar iki sütun, telefonda alt alta.
  */
-function LineupTab({ match, asideTop, asideBottom }: { match: Match; asideTop?: ReactNode; asideBottom?: ReactNode }) {
+function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match; asideTop?: ReactNode; asideBottom?: ReactNode; pitchFooter?: ReactNode }) {
   const store = useStore()
   const { data } = store
   const players = usePlayerMap()
@@ -341,6 +366,7 @@ function LineupTab({ match, asideTop, asideBottom }: { match: Match; asideTop?: 
       mvpId={revealed ? mvp?.playerId : null}
       goalsBy={goalsBy}
       assistsBy={assistsBy}
+      footer={pitchFooter}
     />
   )
 
@@ -348,17 +374,22 @@ function LineupTab({ match, asideTop, asideBottom }: { match: Match; asideTop?: 
 
   return (
     <>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
-        <div className="space-y-2 lg:sticky lg:top-20">
+      {/* Saha tam genişlikte; kartlar altında (masaüstünde iki sütun) */}
+      <div className="space-y-4">
+        <div className="space-y-2">
           {pitch}
           {hint}
         </div>
-        <div className="min-w-0 space-y-4">
-          {asideTop}
-          {controls}
-          {benchList}
-          {asideBottom}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            {asideTop}
+            {controls}
+          </div>
+          <div className="min-w-0 space-y-4 empty:hidden">
+            {benchList}
+          </div>
         </div>
+        {asideBottom}
       </div>
 
       {/* Sürüklenen oyuncunun parmağı takip eden görüntüsü */}
@@ -528,7 +559,6 @@ function RatingsTab({ match }: { match: Match }) {
             <p className="text-xs text-muted">{me ? 'Bu maçta oynamadığın için oy veremezsin.' : 'Oy vermek için giriş yap.'}</p>
           )}
         </div>
-        <VotersList match={match} voterIds={prog.voterIds} />
         {canEdit && (
           <div className="card space-y-2 p-4">
             <div className="text-sm font-bold">Yönetici</div>
@@ -561,12 +591,29 @@ function RatingsTab({ match }: { match: Match }) {
         const goals = shown.filter((g) => g.scorerId === id).length
         const assists = shown.filter((g) => g.assistId === id).length
         return (
+          mvp?.playerId === id ? (
+            // Maçın oyuncusu kendi satırında, vurgulu kart olarak
+            <Link key={id} to={`/oyuncu/${id}`} className="flex items-center gap-3 px-4 py-2.5" style={{ background: 'linear-gradient(135deg, rgba(55,77,245,.13), transparent 70%)' }}>
+              <Avatar player={p} size={34} color="#374df5" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                  {p?.name ?? 'Silinmiş oyuncu'}
+                  <span className="shrink-0 rounded bg-blue-600/10 px-1.5 text-[10px] font-bold uppercase tracking-wide text-blue-700">⭐ Maçın oyuncusu</span>
+                </div>
+                <div className="text-xs text-muted">
+                  {p && positionText(p)}
+                  {goals > 0 && ` · ⚽ ${goals}`}
+                  {assists > 0 && ` · 🅰️ ${assists}`}
+                  {mvp.mvpVotes > 0 ? ` · ${mvp.mvpVotes} MVP oyu (+${BONUS.mvp.toFixed(1).replace('.', ',')})` : r ? ` · ${r.votes} oy` : ''}
+                </div>
+              </div>
+              <RatingBadge value={r?.rating} />
+            </Link>
+          ) : (
           <Link key={id} to={`/oyuncu/${id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
             <Avatar player={p} size={34} color={team.color} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">
-                {p?.name ?? 'Silinmiş oyuncu'} {mvp?.playerId === id && <span title="Maçın oyuncusu">⭐</span>}
-              </div>
+              <div className="truncate text-sm font-semibold">{p?.name ?? 'Silinmiş oyuncu'}</div>
               <div className="text-xs text-muted">
                 {p && positionText(p)}
                 {goals > 0 && ` · ⚽ ${goals}`}
@@ -576,40 +623,28 @@ function RatingsTab({ match }: { match: Match }) {
             </div>
             <RatingBadge value={r?.rating} />
           </Link>
+          )
         )
       })
   }
 
-  const mvpPlayer = mvp ? players.get(mvp.playerId) : undefined
   return (
     <div className="space-y-4">
-      {mvp && mvpPlayer && (
-        <Link to={`/oyuncu/${mvp.playerId}`} className="card flex items-center gap-4 p-4" style={{ background: 'linear-gradient(135deg, rgba(55,77,245,.12), #ffffff 65%)' }}>
-          <Avatar player={mvpPlayer} size={52} color="#374df5" />
-          <div className="flex-1">
-            <div className="text-xs font-semibold uppercase tracking-wider text-blue-700">⭐ Maçın oyuncusu</div>
-            <div className="text-lg font-bold">{mvpPlayer.name}</div>
-            <div className="text-xs text-muted">
-              {mvp.mvpVotes > 0 ? `${mvp.mvpVotes} oyla seçildi · maç puanına +${BONUS.mvp.toFixed(1).replace('.', ',')}` : 'En yüksek maç puanı (MVP oylaması yapılmadı)'}
+      <div className="grid gap-4 md:grid-cols-2">
+        {(['A', 'B'] as const).map((side) => (
+          <div key={side} className="min-w-0">
+            <div className="section-title flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full ring-1 ring-black/10" style={{ background: (side === 'A' ? match.teamA : match.teamB).color }} />
+              {(side === 'A' ? match.teamA : match.teamB).name}
             </div>
+            <div className="card divide-y divide-line overflow-hidden">{teamList(side)}</div>
           </div>
-          <RatingBadge value={mvp.rating} size="lg" />
-        </Link>
-      )}
-      {(['A', 'B'] as const).map((side) => (
-        <div key={side}>
-          <div className="section-title flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full" style={{ background: (side === 'A' ? match.teamA : match.teamB).color }} />
-            {(side === 'A' ? match.teamA : match.teamB).name}
-          </div>
-          <div className="card divide-y divide-line overflow-hidden">{teamList(side)}</div>
-        </div>
-      ))}
+        ))}
+      </div>
       <p className="text-center text-xs text-muted">
         Rating = maçta oynayan diğer oyuncuların kapalı oyları (her oy verenin en düşük ve en yüksek puanına göre düzeltilmiş) + gol, asist ve gol yememe bonusu. {prog.done}/{prog.total} kişi oy verdi.{' '}
         <Link to="/rating-nasil" className="font-semibold text-brand hover:underline">Rating nasıl belirleniyor?</Link>
       </p>
-      {!prog.complete && <VotersList match={match} voterIds={prog.voterIds} closed />}
       {canEdit && (match.votingClosed || votingExpired(match)) && !prog.complete && (
         <div className="card space-y-2 p-4">
           <div className="text-sm font-bold">{match.votingClosed ? 'Oylama kapatıldı' : 'Oylama süresi doldu'}</div>
