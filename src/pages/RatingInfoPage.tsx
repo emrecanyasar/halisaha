@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { PageHeader } from '../components/ui'
 import { ATTR_LABELS, ATTR_ORDER, ATTR_WEIGHTS, GK_ATTR_LABELS, POSITIONS, POSITION_LABELS } from '../lib/constants'
-import { BASE_REQUIRED, CAP, PERIOD, STEP } from '../lib/rating'
+import { GENERAL_START, GENERAL_WEIGHT, nextGeneral } from '../lib/rating'
 import { BONUS, attackBonus, bonusTotal, lowScoreMultiplier } from '../lib/bonus'
 import type { Position } from '../types'
 
@@ -45,7 +45,7 @@ function Table({ head, rows, firstLeft = true }: { head: ReactNode[]; rows: Reac
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-xs leading-relaxed text-muted">{children}</p>
 
-/** Herkese açık bilgi sayfası: kart puanı ve maç puanı nasıl hesaplanıyor (genel kurallar, kişiye özel değil) */
+/** Herkese açık bilgi sayfası: genel rating ve maç puanı nasıl hesaplanıyor (genel kurallar, kişiye özel değil) */
 export default function RatingInfoPage() {
   const fieldPositions: Position[] = ['ATK', 'OS', 'SAV']
   const totals = Array.from({ length: BONUS.lowScoreBelow }, (_, i) => i + 1)
@@ -67,20 +67,20 @@ export default function RatingInfoPage() {
       <PageHeader title="Rating nasıl belirleniyor?" />
       <div className="space-y-6 px-4 pb-6 lg:px-0">
         <p className="text-sm leading-relaxed text-muted">
-          Sitede iki puan var: <b className="text-ink">kart puanı</b> (oyuncunun genel seviyesi, 0–99) ve <b className="text-ink">maç puanı</b> (bir maçtaki performansı, 1–10). Oylar her zaman kapalıdır; kimin kime kaç verdiği hiçbir yerde görünmez. Aşağıdaki kurallar herkes için aynıdır.
+          Sitede iki puan var: <b className="text-ink">genel rating</b> (oyuncunun seviyesi, kartta görünen) ve <b className="text-ink">maç puanı</b> (bir maçtaki performansı, 1–10). Oylar her zaman kapalıdır; kimin kime kaç verdiği hiçbir yerde görünmez. Aşağıdaki kurallar herkes için aynıdır.
         </p>
 
-        <Section title="1 · Kart puanı (genel)">
+        <Section title="1 · Genel rating">
           <Table
             head={['Adım', 'Kural']}
             rows={[
-              ['İlk değerlendirme', `Gruba katılan oyuncunun özelliklerini grup arkadaşları gizlice puanlar (1–10). En az ${BASE_REQUIRED} değerlendirme gelince kart açılır.`],
-              ['Güncelleme', `Her ${PERIOD} maçta bir, bu maçlarda alınan oyların ortalaması kartla karşılaştırılır.`],
-              ['Değişim', `Her özellik farkın ${f1(STEP)} katı kadar artar ya da azalır; bir dönemde en fazla ±${CAP}.`],
-              ['Genel puan', 'Özelliklerin mevkiye göre ağırlıklı ortalaması (aşağıdaki tablo).'],
+              ['Başlangıç', `Gruba giren herkes ${f1(GENERAL_START)} ile başlar.`],
+              ['Her maçtan sonra', `Yeni rating = eski + %${Math.round(GENERAL_WEIGHT * 100)} × (maç puanı − eski). Örnek: ${f1(GENERAL_START)} olan biri 8,2 alırsa ${nextGeneral(GENERAL_START, 8.2).toFixed(2).replace('.', ',')}, 6,2 alırsa ${nextGeneral(GENERAL_START, 6.2).toFixed(2).replace('.', ',')} olur.`],
+              ['Maç puanı', 'Maç sayfasında görünen maç puanı: min-max düzeltilmiş oylar + bonuslar + maçın oyuncusu bonusu (aşağıda).'],
+              ['Oynamayan', 'Maçta oynamayanın ratingi değişmez.'],
             ]}
           />
-          <Note>Gol, asist ve gol yememe bonusları kart puanını etkilemez; kart sadece oylardan oluşur.</Note>
+          <Note>Min-max düzeltmesi: her oy verenin o maçta verdiği en düşük puan 0, en yüksek puan 1 sayılıp ortak ölçeğe çevrilir. Böylece hep yüksek ya da hep düşük puan veren birinin etkisi dengelenir. Kartın altındaki özellik çubukları maç oylarının ortalamasıdır, genel ratingi değiştirmez.</Note>
         </Section>
 
         <Section title="2 · Mevkiye göre özellik ağırlıkları">
@@ -92,14 +92,14 @@ export default function RatingInfoPage() {
             head={['Kaleci', ...(['fizik', 'teknik', 'pas', 'hucum', 'savunma'] as const).map((k) => GK_ATTR_LABELS[k].long)]}
             rows={[['Ağırlık', ...(['fizik', 'teknik', 'pas', 'hucum', 'savunma'] as const).map((k) => pct(ATTR_WEIGHTS.KL[k]))]]}
           />
-          <Note>Ağırlıklar FIFA kartlarındaki mevki formüllerinden uyarlandı. Hız en fazla %10 etkiler; kalecide hız yoktur. Bu ağırlıklar hem kart puanında hem maç puanında kullanılır.</Note>
+          <Note>Ağırlıklar FIFA kartlarındaki mevki formüllerinden uyarlandı. Hız en fazla %10 etkiler; kalecide hız yoktur. Maç puanı bu ağırlıklarla hesaplanır.</Note>
         </Section>
 
         <Section title="3 · Maç puanı">
           <Table
             head={['Bileşen', 'Nasıl hesaplanır']}
             rows={[
-              ['Oylar', 'Maçta oynayan diğer oyuncuların verdiği puanların, mevki ağırlıklarıyla ortalaması.'],
+              ['Oylar', 'Maçta oynayan diğer oyuncuların verdiği puanlar önce her oy verenin kendi en düşük ve en yüksek puanına göre ortak ölçeğe çevrilir (min-max), sonra mevki ağırlıklarıyla ortalanır.'],
               ['Bonus', `Onaylanmış gol ve asistler ile kaleci ve defans için gol yememe (aşağıda). Bir maçta en fazla ${f2(BONUS.total)}.`],
               ['Maçın oyuncusu', `Oylamanın sonunda herkes maçın oyuncusunu seçer (kendisi hariç). En çok oyu alan ${f2(BONUS.mvp)} ekstra alır; eşitlikte maç puanı yüksek olan seçilir.`],
               ['Toplam', 'Oylar + bonus + maçın oyuncusu bonusu. Maç puanı en fazla 10.'],

@@ -2,11 +2,11 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
 import Pitch, { toPitchPercent } from '../components/Pitch'
-import { Avatar, ConfirmButton, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
+import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
 import { BONUS } from '../lib/bonus'
 import { balanceTeams, isRevealed, matchMvp, matchRatings, participants, playerSummary, score, votingExpired, votingProgress } from '../lib/stats'
-import { formatDayHeader, formatDeadline, initials, timeLeft } from '../lib/utils'
+import { fmtGeneral, formatDayHeader, formatDeadline, initials, timeLeft } from '../lib/utils'
 import { useIsDesktop } from '../lib/hooks'
 import { GoalApproval, GoalClaimCard } from '../components/GoalReport'
 import type { Match, TeamSide } from '../types'
@@ -485,7 +485,7 @@ function LineupTab({ match, asideTop, asideBottom }: { match: Match; asideTop?: 
                         {where && <span className="text-amber-600"> · {where} kadrosunda (yer değiştirir)</span>}
                       </div>
                     </div>
-                    <span className="text-xs font-bold text-muted">{s.ovr ?? '–'}</span>
+                    <span className="text-xs font-bold text-muted">{fmtGeneral(s.general)}</span>
                   </button>
                 )
               })}
@@ -532,7 +532,7 @@ function BalanceSheet({ match, open, onClose }: { match: Match; open: boolean; o
                 {coming.includes(p.id) && <span className="ml-1.5 text-[11px] font-semibold text-brand">geliyor</span>}
               </span>
               <span className="text-xs text-muted">{p.position}</span>
-              <span className="w-6 text-right text-xs font-bold">{s.ovr ?? '–'}</span>
+              <span className="w-7 text-right text-xs font-bold tabular-nums">{fmtGeneral(s.general)}</span>
             </button>
           )
         })}
@@ -559,8 +559,6 @@ function RatingsTab({ match }: { match: Match }) {
   const revealed = isRevealed(match, data.votes)
   const prog = votingProgress(match, data.votes, data.currentUserId)
   const ratings = matchRatings(match, data.votes)
-  const ratingsNorm = matchRatings(match, data.votes, 'z')
-  const ratingsMm = matchRatings(match, data.votes, 'mm')
   const mvp = matchMvp(match, data.votes)
   const me = data.currentUserId
   const { canEdit } = useGroupAccess(match.groupId)
@@ -648,8 +646,6 @@ function RatingsTab({ match }: { match: Match }) {
                 {r && ` · ${r.votes} oy`}
               </div>
             </div>
-            <NormTag value={ratingsNorm.get(id)?.rating} />
-            <NormTag kind="M" value={ratingsMm.get(id)?.rating} />
             <RatingBadge value={r?.rating} />
           </Link>
         )
@@ -669,8 +665,6 @@ function RatingsTab({ match }: { match: Match }) {
               {mvp.mvpVotes > 0 ? `${mvp.mvpVotes} oyla seçildi · maç puanına +${BONUS.mvp.toFixed(1).replace('.', ',')}` : 'En yüksek maç puanı (MVP oylaması yapılmadı)'}
             </div>
           </div>
-          <NormTag value={ratingsNorm.get(mvp.playerId)?.rating} />
-          <NormTag kind="M" value={ratingsMm.get(mvp.playerId)?.rating} />
           <RatingBadge value={mvp.rating} size="lg" />
         </Link>
       )}
@@ -684,14 +678,9 @@ function RatingsTab({ match }: { match: Match }) {
         </div>
       ))}
       <p className="text-center text-xs text-muted">
-        Rating = maçta oynayan diğer oyuncuların verdiği kapalı oyların ortalaması + gol, asist ve gol yememe bonusu. {prog.done}/{prog.total} kişi oy verdi.{' '}
+        Rating = maçta oynayan diğer oyuncuların kapalı oyları (her oy verenin en düşük ve en yüksek puanına göre düzeltilmiş) + gol, asist ve gol yememe bonusu. {prog.done}/{prog.total} kişi oy verdi.{' '}
         <Link to="/rating-nasil" className="font-semibold text-brand hover:underline">Rating nasıl belirleniyor?</Link>
       </p>
-      {ratingsNorm.size > 0 && (
-        <p className="text-center text-[11px] text-muted">
-          Karşılaştırma için: <b>N</b> (z-skor) her oy verenin ortalaması ve puan yayılımına göre, <b>M</b> (min-max) her oy verenin en düşük ve en yüksek puanına göre düzeltilmiş rating. İkisi de biri hep 6–10, diğeri 2–9 veriyorsa puanları ortak ölçeğe çevirir.
-        </p>
-      )}
       {!prog.complete && <VotersList match={match} voterIds={prog.voterIds} closed />}
       {canEdit && (match.votingClosed || votingExpired(match)) && !prog.complete && (
         <div className="card space-y-2 p-4">

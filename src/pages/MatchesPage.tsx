@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
 import MatchRow from '../components/MatchRow'
 import { Avatar, EmptyState, Icon, RatingBadge, Tabs } from '../components/ui'
-import { attrColor, formatDayHeader } from '../lib/utils'
+import { fmtGeneral, formatDayHeader, ratingColor } from '../lib/utils'
 import { isRevealed, matchMvp, participants, playerSummary, votingProgress } from '../lib/stats'
 import { adminGroups, isMember, visibleGroups } from '../lib/groups'
 import type { Match } from '../types'
@@ -156,8 +156,8 @@ function Highlights() {
     () =>
       data.players
         .map((p) => playerSummary(data, p))
-        .filter((x) => x.ovr != null)
-        .sort((a, b) => b.ovr! - a.ovr!)
+        .filter((x) => x.generalMatches > 0)
+        .sort((a, b) => b.general - a.general)
         .slice(0, 5),
     [data],
   )
@@ -187,7 +187,7 @@ function Highlights() {
       )}
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="font-bold">En yüksek kartlar</h2>
+          <h2 className="font-bold">En yüksek ratingler</h2>
           <span className="text-[11px] text-muted">tüm gruplar</span>
         </div>
         {top.length === 0 && <p className="p-4 text-sm text-muted">Oylamalar tamamlandıkça burada görünecek.</p>}
@@ -197,7 +197,7 @@ function Highlights() {
               <span className="w-4 text-xs font-semibold text-muted">{i + 1}</span>
               <Avatar player={x.player} size={30} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{x.player.name}</span>
-              <span className="text-sm font-extrabold" style={{ color: attrColor(x.ovr!) }}>{x.ovr}</span>
+              <span className="text-sm font-extrabold tabular-nums" style={{ color: ratingColor(x.general) }}>{fmtGeneral(x.general)}</span>
             </Link>
           ))}
         </div>

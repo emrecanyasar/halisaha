@@ -1,6 +1,6 @@
-import { type AppData, type Attributes, type Match, type Player, type TeamSide, type Vote } from '../types'
+import { ATTR_KEYS, type AppData, type Attributes, type Match, type Player, type TeamSide, type Vote } from '../types'
 import { avg, round1 } from './utils'
-import { overallOf, ratingHistory, voteScore } from './rating'
+import { GENERAL_START, nextGeneral, overallOf, voteScore } from './rating'
 import { mvpCounts, positionOf, serverAggregates, type NormMode } from './server'
 import { BONUS, matchBonus } from './bonus'
 
@@ -60,7 +60,8 @@ const ratingsBeforeMvp = (m: Match, votes: Vote[], norm: NormMode | false): Map<
   if (norm && !srv) return out
   if (srv) {
     // Oyuncunun bu maçtaki özellik ortalamalarından, mevkisine göre ağırlıklı
-    const source = norm === 'z' ? srv.averagesNorm : norm === 'mm' ? srv.averagesMm : srv.averages
+    // Maç puanı min-max normalize (M) oylardan; 'z' sadece karşılaştırma için
+    const source = norm === 'z' ? srv.averagesNorm : srv.averagesMm
     for (const pid of participants(m)) {
       const e = source[pid]?.find((x) => x.matchId === m.id)
       if (e) out.set(pid, { playerId: pid, rating: withBonus(pid, voteScore(e.attrs, positionOf(pid))), votes: e.votes })
@@ -117,16 +118,52 @@ export const matchMvp = (m: Match, votes: Vote[]): (MatchRating & { mvpVotes: nu
 }
 
 /**
- * Oyuncu özellikleri (0-99): ilk değerlendirmeden gelen başlangıç kartı,
- * her 5 maçlık dönemde maç oylarına göre güncellenir (bkz. rating.ts).
+ * Oyuncu özellikleri (0-99): sonuçları açılmış maçlarda aldığı oyların ortalaması ×10.
+ * Kartta ve grafiklerde özellik profili olarak gösterilir; genel ratingi etkilemez.
  */
-export const playerAttributes = (data: AppData, playerId: string, norm: NormMode | false = false): { attrs: Attributes; votes: number } | null => {
-  if (norm && !serverAggregates()) return null
-  const h = ratingHistory(data, playerId, norm)
-  return h.current ? { attrs: h.current, votes: h.votes } : null
+export const playerAttributes = (data: AppData, playerId: string): { attrs: Attributes; votes: number } | null => {
+  const srv = serverAggregates()
+  const entries = srv
+    ? (srv.averages[playerId] ?? []).map((e) => ({ attrs: e.attrs, votes: e.votes }))
+    : data.matches
+        .filter((m) => participants(m).includes(playerId) && isRevealed(m, data.votes))
+        .map((m) => data.votes.filter((v) => v.matchId === m.id && v.targetId === playerId))
+        .filter((r) => r.length > 0)
+        .map((r) => ({ attrs: Object.fromEntries(ATTR_KEYS.map((k) => [k, avg(r.map((v) => v.attrs[k]))])) as Attributes, votes: r.length }))
+  if (!entries.length) return null
+  const attrs = Object.fromEntries(ATTR_KEYS.map((k) => [k, Math.max(1, Math.min(99, Math.round(avg(entries.map((e) => e.attrs[k])) * 10)))])) as Attributes
+  return { attrs, votes: entries.reduce((t, e) => t + e.votes, 0) }
 }
 
 export const overall = overallOf
+
+export interface GeneralStep {
+  match: Match
+  /** Maç puanı (veritabanı modunda min-max normalize oylardan) */
+  matchRating: number
+  before: number
+  after: number
+}
+
+/**
+ * Genel rating: herkes GENERAL_START ile başlar, sonuçları açılan her maçta
+ * yeni = eski + GENERAL_WEIGHT × (maç puanı − eski). Maç puanı min-max normalize (M) ve bonuslu.
+ */
+export const generalRating = (data: AppData, playerId: string): { current: number; steps: GeneralStep[] } => {
+  const matches = data.matches
+    .filter((m) => m.status === 'finished' && participants(m).includes(playerId))
+    .sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1))
+  let r = GENERAL_START
+  const steps: GeneralStep[] = []
+  for (const m of matches) {
+    const mr = matchRatings(m, data.votes).get(playerId)?.rating
+    if (mr == null) continue
+    const after = nextGeneral(r, mr)
+    steps.push({ match: m, matchRating: mr, before: r, after })
+    r = after
+  }
+  return { current: r, steps }
+}
 
 export interface PlayerSummary {
   player: Player
@@ -138,13 +175,10 @@ export interface PlayerSummary {
   assists: number
   mvps: number
   avgRating: number | null
-  ovr: number | null
-  /** Normalize edilmiş karşılıkları (oy verenlerin puanlama alışkanlığı düzeltilmiş); sadece veritabanı modunda */
-  avgRatingNorm: number | null
-  ovrNorm: number | null
-  /** Min-max normalizasyonuyla */
-  avgRatingMm: number | null
-  ovrMm: number | null
+  /** Genel rating (1-10); herkes 7,2 ile başlar */
+  general: number
+  /** Genel ratingi değiştiren maç sayısı */
+  generalMatches: number
   attrs: Attributes | null
   /** Özellikleri oluşturan oy sayısı */
   attrVotes: number
@@ -157,8 +191,6 @@ export const playerSummary = (data: AppData, player: Player): PlayerSummary => {
     .sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1))
   let wins = 0, draws = 0, losses = 0, mvps = 0
   const ratings: number[] = []
-  const ratingsNorm: number[] = []
-  const ratingsMm: number[] = []
   const form: PlayerSummary['form'] = []
   for (const m of finished) {
     const s = score(m)
@@ -171,10 +203,6 @@ export const playerSummary = (data: AppData, player: Player): PlayerSummary => {
     else losses++
     const r = matchRatings(m, data.votes).get(player.id)?.rating ?? null
     if (r != null) ratings.push(r)
-    const rn = matchRatings(m, data.votes, 'z').get(player.id)?.rating
-    if (rn != null) ratingsNorm.push(rn)
-    const rm = matchRatings(m, data.votes, 'mm').get(player.id)?.rating
-    if (rm != null) ratingsMm.push(rm)
     if (matchMvp(m, data.votes)?.playerId === player.id) mvps++
     form.push({ match: m, rating: r, result })
   }
@@ -182,18 +210,14 @@ export const playerSummary = (data: AppData, player: Player): PlayerSummary => {
   const goals = approved.flatMap((m) => m.goals).filter((g) => g.scorerId === player.id).length
   const assists = approved.flatMap((m) => m.goals).filter((g) => g.assistId === player.id).length
   const pa = playerAttributes(data, player.id)
-  const paNorm = playerAttributes(data, player.id, 'z')
-  const paMm = playerAttributes(data, player.id, 'mm')
+  const g = generalRating(data, player.id)
   return {
     player,
     matches: finished.length,
     wins, draws, losses, goals, assists, mvps,
     avgRating: ratings.length ? round1(avg(ratings)) : null,
-    ovr: pa ? overall(pa.attrs, player.position) : null,
-    avgRatingNorm: ratingsNorm.length ? round1(avg(ratingsNorm)) : null,
-    ovrNorm: paNorm ? overall(paNorm.attrs, player.position) : null,
-    avgRatingMm: ratingsMm.length ? round1(avg(ratingsMm)) : null,
-    ovrMm: paMm ? overall(paMm.attrs, player.position) : null,
+    general: g.current,
+    generalMatches: g.steps.length,
     attrs: pa?.attrs ?? null,
     attrVotes: pa?.votes ?? 0,
     form,
@@ -207,7 +231,7 @@ export const playerSummary = (data: AppData, player: Player): PlayerSummary => {
 export const balanceTeams = (data: AppData, ids: string[], perSide: number) => {
   const strength = (id: string) => {
     const s = playerSummary(data, data.players.find((p) => p.id === id)!)
-    return s.ovr ?? (s.avgRating != null ? s.avgRating * 10 : 60)
+    return s.general
   }
   const sorted = [...ids].sort((a, b) => strength(b) - strength(a))
   const A: string[] = [], B: string[] = []

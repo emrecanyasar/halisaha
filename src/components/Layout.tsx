@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useMemo } from 'react'
 import { playerSummary } from '../lib/stats'
-import { attrColor } from '../lib/utils'
+import { fmtGeneral, ratingColor } from '../lib/utils'
 import { useStore } from '../store/StoreContext'
 import { Avatar, Icon } from './ui'
 import { adminGroups } from '../lib/groups'
@@ -36,8 +36,8 @@ export default function Layout() {
   const me = data.players.find((p) => p.id === data.currentUserId)
   const { pathname } = useLocation()
   const nav = NAV.filter((n) => !n.auth || me)
-  // Kart puanı (kimlik): tüm gruplardaki oylardan
-  const myOvr = useMemo(() => (me ? playerSummary(data, me).ovr : null), [data, me])
+  // Genel rating (kimlik): tüm gruplardaki maçlardan
+  const myGeneral = useMemo(() => (me ? playerSummary(data, me).general : null), [data, me])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -88,10 +88,10 @@ export default function Layout() {
                 <span className="max-w-28 truncate font-medium lg:max-w-40">{me.name}</span>
                 <span
                   className="rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums"
-                  style={{ background: myOvr != null ? attrColor(myOvr) + '26' : '#e2e8f0', color: myOvr != null ? attrColor(myOvr) : '#64748b' }}
-                  title="Kart puanın"
+                  style={{ background: myGeneral != null ? ratingColor(myGeneral) + '26' : '#e2e8f0', color: myGeneral != null ? ratingColor(myGeneral) : '#64748b' }}
+                  title="Genel ratingin"
                 >
-                  {myOvr ?? 'Yeni'}
+                  {myGeneral != null ? fmtGeneral(myGeneral) : '–'}
                 </span>
                 <Avatar player={me} size={28} color="#16a34a" />
               </Link>

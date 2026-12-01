@@ -84,7 +84,7 @@ export default function PlayerFormPage() {
             </div>
           </div>
         </div>
-        <p className="px-1 text-xs text-muted">Özellik puanları elle girilmez; grup arkadaşlarının ilk değerlendirmesi ve maç sonrası oylamalardan hesaplanır.</p>
+        <p className="px-1 text-xs text-muted">Puanlar elle girilmez: herkes 7.2 genel ratingle başlar, maç sonrası oylamalarla güncellenir.</p>
         <button type="submit" className="btn-primary w-full py-3">{existing ? 'Kaydet' : 'Oyuncuyu ekle'}</button>
         {existing && !hasAccount && (
           <ConfirmButton

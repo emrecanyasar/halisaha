@@ -2,7 +2,7 @@ import type { Attributes, Player } from '../types'
 import { attrKeysFor, attrLabels } from '../lib/constants'
 import { initials } from '../lib/utils'
 
-/** Genel puana göre kart seviyesi (FIFA'daki bronz / gümüş / altın gibi) */
+/** Genel ratinge göre kart seviyesi (FIFA'daki bronz / gümüş / altın gibi); ovr = rating × 10 */
 export const cardTier = (ovr: number | null) => {
   if (ovr == null) return { name: 'Yeni', bg: 'linear-gradient(160deg,#e5e7eb 0%,#cbd5e1 55%,#94a3b8 100%)', ink: '#1f2937', line: 'rgba(31,41,55,.25)' }
   if (ovr >= 80) return { name: 'Elit', bg: 'linear-gradient(160deg,#1e293b 0%,#0f172a 45%,#334155 100%)', ink: '#f5d97a', line: 'rgba(245,217,122,.35)' }
@@ -18,17 +18,18 @@ export const cardTier = (ovr: number | null) => {
 export default function PlayerCard({
   player,
   attrs,
-  ovr,
+  rating,
   club,
   votes,
 }: {
   player: Player
   attrs: Attributes | null
-  ovr: number | null
+  /** Genel rating (1-10) */
+  rating: number | null
   club: string
   votes?: number
 }) {
-  const t = cardTier(ovr)
+  const t = cardTier(rating == null ? null : rating * 10)
   const clubShort = club
     .split(/\s+/)
     .filter(Boolean)
@@ -52,7 +53,7 @@ export default function PlayerCard({
 
         {/* üst sol: genel puan ve mevki */}
         <div className="absolute left-[9%] top-[12%] flex flex-col items-center leading-none">
-          <span className="text-[44px] font-black tracking-tight">{ovr ?? '–'}</span>
+          <span className="text-[44px] font-black tracking-tight">{rating == null ? '–' : rating.toFixed(1)}</span>
           <span className="mt-1 text-sm font-extrabold">{player.position}</span>
           {player.position2 && <span className="mt-0.5 text-[10px] font-bold opacity-70">{player.position2}</span>}
           <span className="mt-2 h-px w-7" style={{ background: t.line }} />

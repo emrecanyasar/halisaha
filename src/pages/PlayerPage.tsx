@@ -3,12 +3,11 @@ import { canEditPlayer, isMember } from '../lib/groups'
 import type { AppData } from '../types'
 import { useStore } from '../store/StoreContext'
 import { AttrBars, FormChart, RadarChart } from '../components/Charts'
-import { Avatar, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Stat } from '../components/ui'
+import { Avatar, EmptyState, Icon, PageHeader, RatingBadge, Stat } from '../components/ui'
 import PlayerCard from '../components/PlayerCard'
 import { positionText } from '../lib/constants'
 import RatingHistoryCard from '../components/RatingHistory'
-import { ratingHistory } from '../lib/rating'
-import { participants, playerSummary, score, sideOf } from '../lib/stats'
+import { generalRating, participants, playerSummary, score, sideOf } from '../lib/stats'
 import { formatShortDate } from '../lib/utils'
 import { useIsDesktop } from '../lib/hooks'
 
@@ -25,9 +24,7 @@ export default function PlayerPage() {
       </div>
     )
   const s = playerSummary(data, player)
-  const rh = ratingHistory(data, player.id)
-  const rhNorm = data.server ? ratingHistory(data, player.id, 'z') : null
-  const rhMm = data.server ? ratingHistory(data, player.id, 'mm') : null
+  const gh = generalRating(data, player.id)
   const isSelf = data.currentUserId === player.id
 
   // Kart kimliktir: tüm gruplardaki oylardan oluşur. Gruplar ayrıca kendi istatistikleriyle listelenir.
@@ -68,8 +65,6 @@ export default function PlayerPage() {
                   {gs.matches} maç · {gs.goals} gol · {gs.assists} asist{gs.mvps > 0 && ` · ⭐${gs.mvps}`}
                 </div>
               </div>
-              <NormTag value={gs.avgRatingNorm} />
-              <NormTag kind="M" value={gs.avgRatingMm} />
               <RatingBadge value={gs.avgRating} size="sm" />
             </>
           )
@@ -119,14 +114,9 @@ export default function PlayerPage() {
     <>
         {/* FIFA tarzı kart */}
         <div className="card overflow-hidden py-6" style={{ background: 'radial-gradient(120% 80% at 50% 0%, #e8f7ee 0%, #ffffff 60%)' }}>
-          <PlayerCard player={player} attrs={s.attrs} ovr={s.ovr} club={primaryGroup?.name ?? 'Halısaha'} votes={s.attrVotes} />
-          {s.ovrNorm != null && (
-            <div className="mt-3 flex items-center justify-center gap-2 text-xs text-muted">
-              Normalize genel puan <NormTag value={s.ovrNorm} digits={0} /> <NormTag kind="M" value={s.ovrMm} digits={0} />
-            </div>
-          )}
+          <PlayerCard player={player} attrs={s.attrs} rating={s.general} club={primaryGroup?.name ?? 'Halısaha'} votes={s.attrVotes} />
           <p className="mx-auto mt-4 max-w-xs px-4 text-center text-[11px] text-muted">
-            Kart, grup arkadaşlarının ilk değerlendirmesiyle başlar; her 5 maçta bir {groupsOf.length > 1 ? `${groupsOf.length} gruptaki ` : ''}maç oylarına göre güncellenir.
+            Herkes 7.2 ile başlar; {groupsOf.length > 1 ? `${groupsOf.length} gruptaki ` : ''}her maçtan sonra maç puanına göre güncellenir. Özellikler maç oylarının ortalamasıdır.
           </p>
         </div>
         {/* Profil kartı */}
@@ -141,10 +131,6 @@ export default function PlayerPage() {
             <div className="flex flex-col items-center gap-1">
               <RatingBadge value={s.avgRating} size="lg" />
               <span className="text-[10px] font-semibold uppercase text-muted">Ort. rating</span>
-              <span className="flex gap-1">
-                <NormTag value={s.avgRatingNorm} />
-                <NormTag kind="M" value={s.avgRatingMm} />
-              </span>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-5 gap-2 border-t border-line pt-4">
@@ -165,13 +151,13 @@ export default function PlayerPage() {
           <div className="flex items-center justify-between">
             <h2 className="font-bold">Özellikler</h2>
             <div className="flex items-center gap-2 text-sm text-muted">
-              Ort. rating <NormTag value={s.avgRatingNorm} /> <NormTag kind="M" value={s.avgRatingMm} /> <RatingBadge value={s.avgRating} />
+              Ort. rating <RatingBadge value={s.avgRating} />
             </div>
           </div>
           <div className="flex justify-center">
             <RadarChart attrs={s.attrs} position={player.position} />
           </div>
-          {!s.attrs && <p className="text-center text-xs text-muted">Özellikler, grup arkadaşlarının ilk değerlendirmesi tamamlanınca görünür.</p>}
+          {!s.attrs && <p className="text-center text-xs text-muted">Özellikler, ilk maçın oyları açılınca görünür.</p>}
           <div className="mt-2">
             <AttrBars attrs={s.attrs} position={player.position} />
           </div>
@@ -182,7 +168,7 @@ export default function PlayerPage() {
   const ratingInfo = (
     <Link to="/rating-nasil" className="card flex items-center gap-3 p-4 text-sm hover:bg-surface-2">
       <Icon name="star" className="text-brand" />
-      <span className="flex-1"><b>Rating nasıl belirleniyor?</b><span className="block text-xs text-muted">Kart puanı, maç puanı ve bonuslar</span></span>
+      <span className="flex-1"><b>Rating nasıl belirleniyor?</b><span className="block text-xs text-muted">Genel rating, maç puanı ve bonuslar</span></span>
       <Icon name="arrow" size={16} className="text-muted" />
     </Link>
   )
@@ -266,7 +252,7 @@ export default function PlayerPage() {
           </div>
           <div className="space-y-4">
             {radar}
-            <RatingHistoryCard h={rh} norm={rhNorm} mm={rhMm} self={isSelf} position={player.position} />
+            <RatingHistoryCard steps={gh.steps} current={gh.current} self={isSelf} />
             {formCard}
             {ratingInfo}
             {upcomingCard}
@@ -277,7 +263,7 @@ export default function PlayerPage() {
           {profile}
           {upcomingCard}
           {radar}
-          <RatingHistoryCard h={rh} norm={rhNorm} mm={rhMm} self={isSelf} position={player.position} />
+          <RatingHistoryCard steps={gh.steps} current={gh.current} self={isSelf} />
           {formCard}
           {ratingInfo}
           {stats}

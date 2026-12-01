@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useGroupAccess, useStore } from '../store/StoreContext'
 import MatchRow from '../components/MatchRow'
-import { Avatar, ConfirmButton, EmptyState, Icon, NormTag, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
+import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
 import { positionText } from '../lib/constants'
-import BaseVoteBanner from '../components/BaseVoteBanner'
 import JoinRequests from '../components/JoinRequests'
-import { playerSummary } from '../lib/stats'
-import { attrColor, formatDayHeader } from '../lib/utils'
+import { generalRating, playerSummary } from '../lib/stats'
+import { fmtGeneral, formatDayHeader, ratingColor } from '../lib/utils'
 import { membersOf } from '../lib/groups'
 import type { AppData, Group, Match, Player } from '../types'
 
@@ -47,7 +46,6 @@ export default function GroupPage() {
         {canEdit && !group.demo && <JoinRequests group={group} />}
         {isMember && !group.demo && (
           <div className="mt-3">
-            <BaseVoteBanner groupId={group.id} />
           </div>
         )}
       </div>
@@ -198,9 +196,7 @@ function MembersTab({ group, canEdit }: { group: Group; canEdit: boolean }) {
                   </div>
                 </div>
               </Link>
-              <NormTag value={s.ovrNorm} digits={0} />
-              <NormTag kind="M" value={s.ovrMm} digits={0} />
-              <span className="text-sm font-extrabold" style={{ color: s.ovr != null ? attrColor(s.ovr) : '#94a3b8' }}>{s.ovr ?? '–'}</span>
+              <span className="text-sm font-extrabold tabular-nums" style={{ color: ratingColor(s.general) }} title="Genel rating">{fmtGeneral(s.general)}</span>
               {canEdit && p.id !== me && (
                 <button onClick={() => setSelected(p)} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-ink" aria-label={`${p.name} için işlemler`}>
                   <Icon name="settings" size={16} />
@@ -262,8 +258,9 @@ function RankingTab({ group }: { group: Group }) {
   const rows = useMemo(() => {
     const ids = new Set(data.matches.filter((m) => m.groupId === group.id).map((m) => m.id))
     const scoped: AppData = { ...data, matches: data.matches.filter((m) => ids.has(m.id)), votes: data.votes.filter((v) => ids.has(v.matchId)) }
-    const s = membersOf(data, group).map((p) => playerSummary(scoped, p))
-    const key = (x: (typeof s)[number]) => (sort === 'ovr' ? x.ovr ?? -1 : sort === 'rating' ? x.avgRating ?? -1 : sort === 'goals' ? x.goals : x.mvps)
+    // Genel rating kimliktir (tüm gruplar); diğer sütunlar bu grubun maçlarından
+    const s = membersOf(data, group).map((p) => ({ ...playerSummary(scoped, p), general: generalRating(data, p.id).current }))
+    const key = (x: (typeof s)[number]) => (sort === 'ovr' ? x.general : sort === 'rating' ? x.avgRating ?? -1 : sort === 'goals' ? x.goals : x.mvps)
     return s.sort((a, b) => key(b) - key(a) || a.player.name.localeCompare(b.player.name, 'tr'))
   }, [data, group, sort])
 
@@ -291,21 +288,13 @@ function RankingTab({ group }: { group: Group }) {
                 {r.matches} maç · {r.goals} gol{r.mvps > 0 && ` · ⭐${r.mvps}`}
               </div>
             </div>
-            <span className="flex flex-col items-end gap-0.5">
-              <RatingBadge value={r.avgRating} size="sm" />
-              <NormTag value={r.avgRatingNorm} />
-              <NormTag kind="M" value={r.avgRatingMm} />
-            </span>
-            <span className="flex flex-col items-center gap-0.5">
+            <RatingBadge value={r.avgRating} size="sm" />
             <span
-              className="grid h-9 w-9 place-items-center rounded-lg text-sm font-extrabold"
-              style={{ background: r.ovr != null ? attrColor(r.ovr) + '33' : '#eef0f4', color: r.ovr != null ? attrColor(r.ovr) : '#6b7280' }}
-              title="Genel puan (bu gruptaki oylardan)"
+              className="grid h-9 min-w-10 place-items-center rounded-lg px-1 text-sm font-extrabold tabular-nums"
+              style={{ background: ratingColor(r.general) + '33', color: ratingColor(r.general) }}
+              title="Genel rating"
             >
-              {r.ovr ?? '–'}
-            </span>
-            <NormTag value={r.ovrNorm} digits={0} />
-            <NormTag kind="M" value={r.ovrMm} digits={0} />
+              {fmtGeneral(r.general)}
             </span>
           </Link>
         ))}

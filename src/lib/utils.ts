@@ -73,6 +73,9 @@ export const ratingColor = (r: number) => {
 /** 0-99 özellik puanı için renk */
 export const attrColor = (v: number) => ratingColor(v / 10)
 
+/** Genel rating gösterimi: 7.24 → "7.2" */
+export const fmtGeneral = (r: number) => r.toFixed(1)
+
 /** Basit deterministik rastgele sayı üreteci (örnek veri için) */
 export const seededRandom = (seed: number) => {
   let s = seed
