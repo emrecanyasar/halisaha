@@ -48,7 +48,7 @@ export function Avatar({ player, size = 40, color }: { player: (Pick<Player, 'na
         alt=""
         loading="lazy"
         className="inline-block shrink-0 rounded-full object-cover ring-2 ring-black/5"
-        style={{ width: size, height: size, background: bg }}
+        style={{ width: size, height: size, background: bg, objectPosition: '50% 28%' }}
       />
     )
   return (

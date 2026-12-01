@@ -2,6 +2,9 @@ import type { Attributes, Player } from '../types'
 import { attrKeysFor, attrLabels } from '../lib/constants'
 import { initials } from '../lib/utils'
 
+/** Arka planı silinmiş (şeffaf PNG) fotoğraf mı? */
+const isCutout = (url: string) => url.startsWith('data:image/png') || /\.png(\?|$)/.test(url)
+
 /** Genel ratinge göre kart seviyesi (FIFA'daki bronz / gümüş / altın gibi); ovr = rating × 10 */
 export const cardTier = (ovr: number | null) => {
   if (ovr == null) return { name: 'Yeni', bg: 'linear-gradient(160deg,#e5e7eb 0%,#cbd5e1 55%,#94a3b8 100%)', ink: '#1f2937', line: 'rgba(31,41,55,.25)' }
@@ -62,7 +65,11 @@ export default function PlayerCard({
         </div>
 
         {/* oyuncu fotoğrafı; yoksa baş harfler */}
-        {player.photoUrl ? (
+        {player.photoUrl && isCutout(player.photoUrl) ? (
+          <div className="absolute right-[6%] top-[7%] h-[48%] w-[60%]">
+            <img src={player.photoUrl} alt={player.name} className="h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,.28)]" />
+          </div>
+        ) : player.photoUrl ? (
           <div className="absolute right-[8%] top-[9%] h-[44%] w-[56%] overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)' }}>
             <img src={player.photoUrl} alt={player.name} className="h-full w-full rounded-t-[40%] object-cover" />
           </div>

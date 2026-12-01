@@ -60,7 +60,7 @@ export default function GroupPage() {
     <div className="pb-6">
       {/* Başlık kapak fotoğrafının üstünde; kapak yoksa çim desenli yeşil zemin */}
       <div
-        className="relative flex min-h-36 items-end overflow-hidden bg-cover bg-center text-white lg:mt-2 lg:rounded-2xl"
+        className="relative flex min-h-48 items-end overflow-hidden bg-cover bg-center text-white sm:min-h-56 lg:mt-2 lg:aspect-[4/1] lg:rounded-2xl"
         style={
           group.coverUrl
             ? { backgroundImage: `url(${group.coverUrl})` }

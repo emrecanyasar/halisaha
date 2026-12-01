@@ -295,7 +295,7 @@ export const remote = {
   /** Fotoğrafı "fotograflar" kovasına yükler, herkese açık adresini döner */
   async uploadPhoto(path: string, blob: Blob): Promise<string> {
     const bucket = db().storage.from('fotograflar')
-    const r = await bucket.upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' })
+    const r = await bucket.upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: true, cacheControl: '31536000' })
     if (r.error) throw new Error(r.error.message)
     return bucket.getPublicUrl(path).data.publicUrl
   },

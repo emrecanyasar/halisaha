@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useStore } from '../store/StoreContext'
 import type { Group } from '../types'
 import { Icon } from './ui'
+import ImageCropper from './ImageCropper'
 
 /** Grup kapak fotoğrafı yükleme / değiştirme / kaldırma (yönetici) */
 export default function CoverPicker({ group }: { group: Group }) {
@@ -10,7 +11,9 @@ export default function CoverPicker({ group }: { group: Group }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (file: File | null) => {
+  // Seçilen dosya önce kırpma ekranında açılır
+  const [picked, setPicked] = useState<File | null>(null)
+  const run = async (file: Blob | null) => {
     setBusy(true)
     setError(null)
     const err = await store.setGroupCover(group.id, file)
@@ -21,7 +24,7 @@ export default function CoverPicker({ group }: { group: Group }) {
   return (
     <div className="card overflow-hidden">
       <div
-        className="relative grid h-28 place-items-center bg-cover bg-center"
+        className="relative grid aspect-[4/1] place-items-center bg-cover bg-center"
         style={group.coverUrl ? { backgroundImage: `url(${group.coverUrl})` } : { backgroundImage: 'repeating-linear-gradient(90deg, #15803d 0 32px, #16a34a 32px 64px)' }}
       >
         {!group.coverUrl && <span className="rounded-full bg-black/30 px-3 py-1 text-xs font-semibold text-white">Kapak fotoğrafı yok</span>}
@@ -38,7 +41,7 @@ export default function CoverPicker({ group }: { group: Group }) {
             </button>
           )}
         </div>
-        <p className="text-[11px] text-muted">Grup sayfasının başlığında görünür. Yatay bir fotoğraf seç; başlık yazıları fotoğrafın alt kısmına gelir.</p>
+        <p className="text-[11px] text-muted">Grup sayfasının başlığında görünür. Yükledikten sonra görünecek alanı kaydırıp yakınlaştırarak seçebilirsin.</p>
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
       </div>
       <input
@@ -49,9 +52,22 @@ export default function CoverPicker({ group }: { group: Group }) {
         onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
-          if (f) void run(f)
+          if (f) setPicked(f)
         }}
       />
+      {picked && (
+        <ImageCropper
+          file={picked}
+          aspect={4}
+          outWidth={1600}
+          title="Kapak fotoğrafını ayarla"
+          onCancel={() => setPicked(null)}
+          onDone={(blob) => {
+            setPicked(null)
+            void run(blob)
+          }}
+        />
+      )}
     </div>
   )
 }

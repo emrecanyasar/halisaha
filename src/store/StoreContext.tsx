@@ -11,7 +11,7 @@ import { dropOnPitch, moveOnPitch } from '../lib/pitch'
 import { buildGoals, goalsForScore, type Tally } from '../lib/goals'
 import { REMOTE, supabase } from '../lib/supabase'
 import { fetchAll, remote } from '../lib/remote'
-import { blobToDataUrl, resizeImage } from '../lib/image'
+import { blobToDataUrl } from '../lib/image'
 import { setLocalMvpVotes, setPlayerPositions, setServerAggregates } from '../lib/server'
 
 /**
@@ -247,15 +247,12 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
     if (rt && groupId) rt.write(() => remote.addGuestPlayer(groupId, player))
     return player
   },
-  /** Oyuncu fotoğrafı yükler (null = kaldır). Hata olursa mesajını döner. */
-  setPlayerPhoto: async (id: string, file: File | null): Promise<string | null> => {
+  /** Oyuncu fotoğrafı yükler (kırpılmış resim; null = kaldır). Hata olursa mesajını döner. */
+  setPlayerPhoto: async (id: string, blob: Blob | null): Promise<string | null> => {
     const old = get().players.find((p) => p.id === id)?.photoUrl
     try {
       let url: string | undefined
-      if (file) {
-        const blob = await resizeImage(file, { max: 512, square: true })
-        url = rt ? await remote.uploadPhoto(`oyuncu/${id}/${Date.now()}.jpg`, blob) : await blobToDataUrl(blob)
-      }
+      if (blob) url = rt ? await remote.uploadPhoto(`oyuncu/${id}/${Date.now()}.${blob.type === 'image/png' ? 'png' : 'jpg'}`, blob) : await blobToDataUrl(blob)
       set((d) => ({ ...d, players: d.players.map((p) => (p.id === id ? { ...p, photoUrl: url } : p)) }))
       if (rt) {
         await remote.updatePlayer(id, { photoUrl: url })
@@ -266,15 +263,12 @@ const createActions = (set: (fn: (d: AppData) => AppData) => void, get: () => Ap
       return errorText(err)
     }
   },
-  /** Grup kapak fotoğrafı yükler (null = kaldır). Hata olursa mesajını döner. */
-  setGroupCover: async (id: string, file: File | null): Promise<string | null> => {
+  /** Grup kapak fotoğrafı yükler (kırpılmış resim; null = kaldır). Hata olursa mesajını döner. */
+  setGroupCover: async (id: string, blob: Blob | null): Promise<string | null> => {
     const old = get().groups.find((g) => g.id === id)?.coverUrl
     try {
       let url: string | undefined
-      if (file) {
-        const blob = await resizeImage(file, { max: 1400, quality: 0.8 })
-        url = rt ? await remote.uploadPhoto(`grup/${id}/${Date.now()}.jpg`, blob) : await blobToDataUrl(blob)
-      }
+      if (blob) url = rt ? await remote.uploadPhoto(`grup/${id}/${Date.now()}.jpg`, blob) : await blobToDataUrl(blob)
       set((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, coverUrl: url } : g)) }))
       if (rt) {
         await remote.updateGroup(id, { coverUrl: url })
