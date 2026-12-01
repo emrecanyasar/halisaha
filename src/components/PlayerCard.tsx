@@ -61,14 +61,20 @@ export default function PlayerCard({
           {player.number > 0 && <span className="mt-1 text-[11px] font-bold opacity-70">#{player.number}</span>}
         </div>
 
-        {/* oyuncu "fotoğrafı" yerine baş harfler */}
-        <div className="absolute right-[8%] top-[9%] grid h-[44%] w-[56%] place-items-end justify-items-center">
-          <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full opacity-[.16]" aria-hidden>
-            <circle cx="50" cy="34" r="20" fill="currentColor" />
-            <path d="M12 100c2-24 18-36 38-36s36 12 38 36z" fill="currentColor" />
-          </svg>
-          <span className="relative mb-[18%] text-5xl font-black tracking-tight drop-shadow-sm">{initials(player.name)}</span>
-        </div>
+        {/* oyuncu fotoğrafı; yoksa baş harfler */}
+        {player.photoUrl ? (
+          <div className="absolute right-[8%] top-[9%] h-[44%] w-[56%] overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)' }}>
+            <img src={player.photoUrl} alt={player.name} className="h-full w-full rounded-t-[40%] object-cover" />
+          </div>
+        ) : (
+          <div className="absolute right-[8%] top-[9%] grid h-[44%] w-[56%] place-items-end justify-items-center">
+            <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full opacity-[.16]" aria-hidden>
+              <circle cx="50" cy="34" r="20" fill="currentColor" />
+              <path d="M12 100c2-24 18-36 38-36s36 12 38 36z" fill="currentColor" />
+            </svg>
+            <span className="relative mb-[18%] text-5xl font-black tracking-tight drop-shadow-sm">{initials(player.name)}</span>
+          </div>
+        )}
 
         {/* isim */}
         <div className="absolute inset-x-0 top-[55%] text-center">

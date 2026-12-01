@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { PageHeader } from '../components/ui'
-import { ATTR_LABELS, ATTR_ORDER, ATTR_WEIGHTS, GK_ATTR_LABELS, POSITIONS, POSITION_LABELS } from '../lib/constants'
+import { ATTR_LABELS, ATTR_ORDER, ATTR_WEIGHTS, GK_ATTR_LABELS, attrKeysFor, POSITIONS, POSITION_LABELS } from '../lib/constants'
 import { GENERAL_START, GENERAL_WEIGHT, nextGeneral } from '../lib/rating'
 import { BONUS, attackBonus, bonusTotal, lowScoreMultiplier } from '../lib/bonus'
 import type { Position } from '../types'
@@ -89,10 +89,10 @@ export default function RatingInfoPage() {
             rows={fieldPositions.map((p) => [POSITION_LABELS[p], ...ATTR_ORDER.map((k) => pct(ATTR_WEIGHTS[p][k]))])}
           />
           <Table
-            head={['Kaleci', ...(['fizik', 'teknik', 'pas', 'hucum', 'savunma'] as const).map((k) => GK_ATTR_LABELS[k].long)]}
-            rows={[['Ağırlık', ...(['fizik', 'teknik', 'pas', 'hucum', 'savunma'] as const).map((k) => pct(ATTR_WEIGHTS.KL[k]))]]}
+            head={['Kaleci', ...attrKeysFor('KL').map((k) => GK_ATTR_LABELS[k].long)]}
+            rows={[['Ağırlık', ...attrKeysFor('KL').map((k) => pct(ATTR_WEIGHTS.KL[k]))]]}
           />
-          <Note>Ağırlıklar FIFA kartlarındaki mevki formüllerinden uyarlandı. Hız en fazla %10 etkiler; kalecide hız yoktur. Maç puanı bu ağırlıklarla hesaplanır.</Note>
+          <Note>Ağırlıklar FIFA kartlarındaki mevki formüllerinden uyarlandı. Hız en fazla %10 etkiler. Kalecide halısahaya özgü karşı karşıya ve uzaktan şut kurtarma da puanlanır. Maç puanı bu ağırlıklarla hesaplanır.</Note>
         </Section>
 
         <Section title="3 · Maç puanı">

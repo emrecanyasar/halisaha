@@ -39,6 +39,7 @@ const toPlayer = (r: Row): Player => ({
   position: r.position as Player['position'],
   position2: (r.position2 as Player['position2']) ?? undefined,
   legacyRating: !!r.legacy_rating,
+  photoUrl: (r.photo_url as string) ?? undefined,
   createdAt: r.created_at as string,
 })
 
@@ -87,7 +88,7 @@ export async function fetchAll(): Promise<AppData> {
 
   const [players, groups, members, codes, matches, attendance, votes, baseVotes, ads, stats, ratings, averages, base, claims, averagesNorm, baseNorm, averagesMm, baseMm, voters, mvpOwn, mvpAll, joinReqs] = await Promise.all([
     s.from('players').select('*').then(check),
-    s.from('groups').select('id, name, is_public, created_at').then(check),
+    s.from('groups').select('id, name, is_public, cover_url, created_at').then(check),
     s.from('group_members').select('*').then(check),
     user ? s.rpc('my_invite_codes').then(check) : Promise.resolve([]),
     s.from('matches').select('*').then(check),
@@ -155,6 +156,7 @@ export async function fetchAll(): Promise<AppData> {
         name: g.name as string,
         inviteCode: codeOf.get(g.id as string) ?? '',
         isPublic: !!g.is_public,
+        coverUrl: (g.cover_url as string) ?? undefined,
         memberIds: memberRows.filter((m) => m.group_id === g.id).map((m) => m.player_id as string),
         adminIds: memberRows.filter((m) => m.group_id === g.id && m.is_admin).map((m) => m.player_id as string),
         createdAt: g.created_at as string,
@@ -205,6 +207,7 @@ const playerRow = (p: Partial<Player>) => {
   if ('size' in p) r.size = p.size ?? null
   if (p.position !== undefined) r.position = p.position
   if ('position2' in p) r.position2 = p.position2 ?? null
+  if ('photoUrl' in p) r.photo_url = p.photoUrl ?? null
   return r
 }
 
@@ -282,11 +285,26 @@ export const remote = {
     const r = rows[0]
     return r ? { id: r.group_id as string, name: r.name as string, members: num(r.member_count), admins: (r.admin_names as string[]) ?? [] } : null
   },
-  async updateGroup(id: string, patch: Partial<Pick<Group, 'name' | 'isPublic'>>) {
+  async updateGroup(id: string, patch: Partial<Pick<Group, 'name' | 'isPublic' | 'coverUrl'>>) {
     const row: Row = {}
+    if ('coverUrl' in patch) row.cover_url = patch.coverUrl ?? null
     if (patch.name !== undefined) row.name = patch.name
     if (patch.isPublic !== undefined) row.is_public = patch.isPublic
     check(await db().from('groups').update(row).eq('id', id))
+  },
+  /** Fotoğrafı "fotograflar" kovasına yükler, herkese açık adresini döner */
+  async uploadPhoto(path: string, blob: Blob): Promise<string> {
+    const bucket = db().storage.from('fotograflar')
+    const r = await bucket.upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' })
+    if (r.error) throw new Error(r.error.message)
+    return bucket.getPublicUrl(path).data.publicUrl
+  },
+  /** Eski fotoğrafı siler (adres bizim kovamızdaysa); hata olursa sessizce geçer */
+  async removePhoto(url: string | undefined) {
+    const marker = '/object/public/fotograflar/'
+    const i = url?.indexOf(marker) ?? -1
+    if (!url || i < 0) return
+    await db().storage.from('fotograflar').remove([decodeURIComponent(url.slice(i + marker.length))])
   },
   async regenerateInviteCode(id: string) {
     check(await db().rpc('regenerate_invite_code', { g: id }))

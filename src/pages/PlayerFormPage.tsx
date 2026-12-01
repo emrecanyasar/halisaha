@@ -4,6 +4,7 @@ import { useStore } from '../store/StoreContext'
 import { ConfirmButton, EmptyState, Icon, PageHeader } from '../components/ui'
 import { canEditPlayer, isAdmin } from '../lib/groups'
 import PositionPicker from '../components/PositionPicker'
+import PhotoPicker from '../components/PhotoPicker'
 import { SHIRT_SIZES, type Foot, type Position, type ShirtSize } from '../types'
 
 export default function PlayerFormPage() {
@@ -54,6 +55,11 @@ export default function PlayerFormPage() {
     <form onSubmit={submit}>
       <PageHeader title={existing ? 'Oyuncuyu düzenle' : `${group?.name ?? ''} · yeni oyuncu`} />
       <div className="space-y-4 px-4">
+        {existing && (
+          <div className="card p-4">
+            <PhotoPicker player={existing} />
+          </div>
+        )}
         <div className="card space-y-4 p-4">
           <div>
             <label className="label">Ad soyad</label>

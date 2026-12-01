@@ -74,9 +74,13 @@ export default function GroupsPage() {
             const admin = g.adminIds.includes(me)
             return (
               <Link key={g.id} to={`/grup/${g.id}`} className="card flex items-center gap-4 p-4 transition hover:border-brand/40">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand text-lg font-extrabold text-white">
-                  {g.name[0]?.toLocaleUpperCase('tr')}
-                </span>
+                {g.coverUrl ? (
+                  <span className="h-12 w-16 shrink-0 rounded-2xl bg-cover bg-center" style={{ backgroundImage: `url(${g.coverUrl})` }} aria-hidden />
+                ) : (
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand text-lg font-extrabold text-white">
+                    {g.name[0]?.toLocaleUpperCase('tr')}
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-bold">{g.name}</span>

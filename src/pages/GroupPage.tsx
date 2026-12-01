@@ -1,30 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useGroupAccess, useStore } from '../store/StoreContext'
 import MatchRow from '../components/MatchRow'
-import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, RatingBadge, Sheet, Tabs } from '../components/ui'
+import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, Sheet, Tabs } from '../components/ui'
 import { positionText } from '../lib/constants'
 import JoinRequests from '../components/JoinRequests'
-import { generalRating, playerSummary } from '../lib/stats'
+import GroupRanking from '../components/GroupRanking'
+import CoverPicker from '../components/CoverPicker'
+import { playerSummary } from '../lib/stats'
 import { fmtGeneral, formatDayHeader, ratingColor } from '../lib/utils'
 import { membersOf } from '../lib/groups'
 import type { AppData, Group, Match, Player } from '../types'
 
-type Tab = 'maclar' | 'uyeler' | 'siralama' | 'ayarlar'
+type Tab = 'maclar' | 'siralama'
 
 export default function GroupPage() {
   const { id } = useParams()
   const { data } = useStore()
+  const nav = useNavigate()
   const { group, isMember, canEdit } = useGroupAccess(id)
   const [params, setParams] = useSearchParams()
-  const requested = params.get('sekme') as Tab | null
+  const requested = params.get('sekme')
   const tabs: { id: Tab; label: string }[] = [
     { id: 'maclar', label: 'Maçlar' },
-    ...(isMember ? [{ id: 'uyeler' as const, label: 'Üyeler' }, { id: 'siralama' as const, label: 'Sıralama' }] : []),
-    ...(isMember && !group?.demo ? [{ id: 'ayarlar' as const, label: 'Ayarlar' }] : []),
+    ...(isMember ? [{ id: 'siralama' as const, label: 'Sıralama' }] : []),
   ]
-  const tab: Tab = tabs.some((t) => t.id === requested) ? requested! : 'maclar'
+  const tab: Tab = tabs.some((t) => t.id === requested) ? (requested as Tab) : 'maclar'
   const setTab = (t: Tab) => setParams(t === 'maclar' ? {} : { sekme: t }, { replace: true })
+  // Eski linkler (?sekme=uyeler / ayarlar) yönetim panelini açar
+  const [panel, setPanel] = useState(isMember && (requested === 'uyeler' || requested === 'ayarlar' || requested === 'yonetim'))
+  const [copied, setCopied] = useState(false)
 
   if (!group || (!group.isPublic && !isMember))
     return (
@@ -38,36 +43,104 @@ export default function GroupPage() {
       </div>
     )
 
+  const pendingRequests = canEdit ? data.joinRequests.filter((r) => r.groupId === group.id).length : 0
+  const myRequest = data.joinRequests.some((r) => r.groupId === group.id && r.playerId === data.currentUserId)
+  const copyInvite = async () => {
+    const link = inviteLink(group)
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.prompt('Davet linkini kopyala:', link)
+    }
+  }
+
   return (
     <div className="pb-6">
-      <PageHeader title={group.name} />
-      <div className="px-4 lg:px-0">
-        <GroupHeader group={group} isMember={isMember} canEdit={canEdit} />
-        {canEdit && !group.demo && <JoinRequests group={group} />}
-        {isMember && !group.demo && (
-          <div className="mt-3">
+      {/* Başlık kapak fotoğrafının üstünde; kapak yoksa çim desenli yeşil zemin */}
+      <div
+        className="relative flex min-h-36 items-end overflow-hidden bg-cover bg-center text-white lg:mt-2 lg:rounded-2xl"
+        style={
+          group.coverUrl
+            ? { backgroundImage: `url(${group.coverUrl})` }
+            : { backgroundImage: 'repeating-linear-gradient(90deg, #15803d 0 48px, #16a34a 48px 96px)' }
+        }
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-900/15 via-slate-900/35 to-slate-900/80" aria-hidden />
+        <button
+          onClick={() => nav(-1)}
+          className="absolute left-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/30 backdrop-blur hover:bg-black/45"
+          aria-label="Geri"
+        >
+          <Icon name="back" />
+        </button>
+        <div className="relative flex w-full items-center gap-3 px-4 pb-3.5 pt-14">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl font-extrabold leading-tight drop-shadow">{group.name}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-white/85">{group.memberIds.length} üye</span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold backdrop-blur">{group.isPublic ? 'Herkese açık' : 'Özel'}</span>
+              {canEdit && <span className="rounded-full bg-amber-400/90 px-2 py-0.5 font-semibold text-amber-950">Yöneticisin</span>}
+              {group.demo && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Örnek grup</span>}
+            </div>
           </div>
-        )}
+          {isMember && !group.demo && (
+            <button
+              onClick={copyInvite}
+              className="flex shrink-0 items-center gap-2 rounded-xl bg-white/20 px-3 py-2 text-sm font-semibold backdrop-blur hover:bg-white/30"
+              title={`Davet kodu: ${group.inviteCode}`}
+            >
+              <Icon name={copied ? 'check' : 'link'} size={16} />
+              <span className="hidden sm:inline">{copied ? 'Kopyalandı' : 'Davet et'}</span>
+            </button>
+          )}
+          {isMember && (
+            <button
+              onClick={() => setPanel(true)}
+              className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/25 bg-black/30 backdrop-blur hover:bg-black/45"
+              aria-label={pendingRequests ? `Grup yönetimi, ${pendingRequests} katılma isteği` : 'Grup yönetimi'}
+              title="Üyeler, davet ve ayarlar"
+            >
+              <Icon name="settings" size={18} />
+              {pendingRequests > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white">{pendingRequests}</span>
+              )}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="mt-3">
-        <Tabs<Tab> value={tab} onChange={setTab} tabs={tabs} />
-      </div>
+      {!isMember && !group.demo && (
+        <p className="px-4 pt-3 text-xs text-muted lg:px-0">
+          {myRequest ? 'Katılma isteğin yöneticinin onayını bekliyor.' : 'Bu gruba katılmak için yöneticisinden davet kodu ya da linki iste.'}
+        </p>
+      )}
+
+      {tabs.length > 1 && <Tabs<Tab> value={tab} onChange={setTab} tabs={tabs} />}
       <div className="p-4 lg:px-0">
         {tab === 'maclar' && <MatchesTab group={group} canEdit={canEdit} data={data} />}
-        {tab === 'uyeler' && <MembersTab group={group} canEdit={canEdit} />}
-        {tab === 'siralama' && <RankingTab group={group} />}
-        {tab === 'ayarlar' && <SettingsTab group={group} canEdit={canEdit} />}
+        {tab === 'siralama' && <GroupRanking group={group} />}
       </div>
+
+      {panel && <ManagePanel group={group} canEdit={canEdit} onClose={() => setPanel(false)} />}
     </div>
   )
 }
 
-function GroupHeader({ group, isMember, canEdit }: { group: Group; isMember: boolean; canEdit: boolean }) {
+// Site # tabanlı yönlendirme kullanıyor: .../#/katil/<kod>
+const inviteLink = (group: Group) => `${window.location.origin}${window.location.pathname}#/katil/${group.inviteCode}`
+
+/** Sağdan açılan grup yönetimi: davet, katılma istekleri, üyeler, ayarlar */
+function ManagePanel({ group, canEdit, onClose }: { group: Group; canEdit: boolean; onClose: () => void }) {
   const store = useStore()
   const [copied, setCopied] = useState(false)
-  // Site # tabanlı yönlendirme kullanıyor: .../#/katil/<kod>
-  const link = `${window.location.origin}${window.location.pathname}#/katil/${group.inviteCode}`
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   const copy = async () => {
+    const link = inviteLink(group)
     try {
       await navigator.clipboard.writeText(link)
       setCopied(true)
@@ -77,60 +150,95 @@ function GroupHeader({ group, isMember, canEdit }: { group: Group; isMember: boo
     }
   }
   return (
-    <div className="card p-4">
-      <div className="flex items-center gap-4">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand text-2xl font-extrabold text-white">
-          {group.name[0]?.toLocaleUpperCase('tr')}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-lg font-extrabold">{group.name}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-muted">{group.memberIds.length} üye</span>
-            <span className={`rounded-full px-2 py-0.5 font-semibold ${group.isPublic ? 'bg-green-50 text-green-700' : 'bg-surface-2 text-muted'}`}>
-              {group.isPublic ? 'Herkese açık' : 'Özel'}
-            </span>
-            {canEdit && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Yöneticisin</span>}
-            {group.demo && <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold text-muted">Örnek grup</span>}
-          </div>
-        </div>
-      </div>
-
-      {isMember && !group.demo && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-surface-2/70 p-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold text-muted">DAVET KODU</div>
-            <div className="font-mono text-xl font-extrabold tracking-[0.25em]">{group.inviteCode}</div>
-          </div>
-          <button onClick={copy} className="btn-primary py-2">
-            <Icon name={copied ? 'check' : 'link'} size={16} /> {copied ? 'Kopyalandı' : 'Davet linkini kopyala'}
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal aria-label="Grup yönetimi">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-bg shadow-2xl">
+        <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4 pt-[max(1rem,env(safe-area-inset-top))]">
+          <h2 className="font-bold">Grup yönetimi</h2>
+          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-surface-2" aria-label="Kapat">
+            <Icon name="close" />
           </button>
-          {canEdit && (
-            <button onClick={() => store.regenerateInviteCode(group.id)} className="text-xs font-semibold text-muted hover:text-ink" title="Eski kod geçersiz olur">
-              Kodu yenile
-            </button>
+        </div>
+        <div className="flex-1 space-y-6 overflow-y-auto p-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
+          {canEdit && !group.demo && (
+            <section>
+              <div className="section-title">Kapak fotoğrafı</div>
+              <CoverPicker group={group} />
+            </section>
+          )}
+          {!group.demo && (
+            <section>
+              <div className="section-title">Davet</div>
+              <div className="card flex flex-wrap items-center gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-semibold text-muted">DAVET KODU</div>
+                  <div className="font-mono text-xl font-extrabold tracking-[0.25em]">{group.inviteCode}</div>
+                </div>
+                <button onClick={copy} className="btn-primary py-2">
+                  <Icon name={copied ? 'check' : 'link'} size={16} /> {copied ? 'Kopyalandı' : 'Linki kopyala'}
+                </button>
+                {canEdit && (
+                  <button onClick={() => store.regenerateInviteCode(group.id)} className="basis-full text-left text-xs font-semibold text-muted hover:text-ink" title="Eski kod geçersiz olur">
+                    Kodu yenile (eski kod geçersiz olur)
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+          {canEdit && !group.demo && <JoinRequests group={group} />}
+          <section>
+            <div className="section-title">Üyeler · {group.memberIds.length}</div>
+            <MembersTab group={group} canEdit={canEdit} />
+          </section>
+          {!group.demo && (
+            <section>
+              <div className="section-title">Ayarlar</div>
+              <SettingsTab group={group} canEdit={canEdit} />
+            </section>
           )}
         </div>
-      )}
-      {!isMember && !group.demo && (
-        <p className="mt-3 text-xs text-muted">
-          {store.data.joinRequests.some((r) => r.groupId === group.id && r.playerId === store.data.currentUserId)
-            ? 'Katılma isteğin yöneticinin onayını bekliyor.'
-            : 'Bu gruba katılmak için yöneticisinden davet kodu ya da linki iste.'}
-        </p>
-      )}
+      </div>
     </div>
   )
 }
 
 function MatchesTab({ group, canEdit, data }: { group: Group; canEdit: boolean; data: AppData }) {
+  const [view, setView] = useState<'upcoming' | 'finished'>('upcoming')
   const matches = data.matches.filter((m) => m.groupId === group.id)
   const key = (m: Match) => m.date + m.time
   const upcoming = matches.filter((m) => m.status === 'planned').sort((a, b) => (key(a) < key(b) ? -1 : 1))
   const finished = matches.filter((m) => m.status === 'finished').sort((a, b) => (key(a) < key(b) ? 1 : -1))
-  const section = (title: string, list: Match[]) =>
-    list.length > 0 && (
-      <section>
-        <div className="section-title">{title}</div>
+  const list = view === 'upcoming' ? upcoming : finished
+  const tab = (id: 'upcoming' | 'finished', label: string, n: number) => (
+    <button
+      type="button"
+      onClick={() => setView(id)}
+      aria-pressed={view === id}
+      className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${view === id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
+    >
+      {label}
+      <span className={`rounded-full px-1.5 text-[11px] ${view === id ? 'bg-brand/10 text-brand' : 'bg-surface text-muted'}`}>{n}</span>
+    </button>
+  )
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex gap-1 rounded-xl bg-surface-2 p-1" role="group" aria-label="Maçlar">
+          {tab('upcoming', 'Yaklaşan', upcoming.length)}
+          {tab('finished', 'Biten', finished.length)}
+        </div>
+        {canEdit && (
+          <Link to={`/mac/yeni?grup=${group.id}`} className="btn-primary">
+            <Icon name="plus" size={18} /> Maç oluştur
+          </Link>
+        )}
+      </div>
+      {list.length === 0 ? (
+        <EmptyState
+          title={view === 'upcoming' ? 'Yaklaşan maç yok' : 'Henüz biten maç yok'}
+          text={view === 'upcoming' ? (canEdit ? 'Yeni maç oluştur, üyeler katılımlarını bildirsin.' : 'Yönetici maç oluşturunca burada görünecek.') : 'Maçlar bitince sonuçlar ve ratingler burada listelenir.'}
+        />
+      ) : (
         <div className="card divide-y divide-line overflow-hidden">
           {list.map((m) => (
             <div key={m.id}>
@@ -139,20 +247,7 @@ function MatchesTab({ group, canEdit, data }: { group: Group; canEdit: boolean; 
             </div>
           ))}
         </div>
-      </section>
-    )
-  return (
-    <div className="space-y-5">
-      {canEdit && (
-        <Link to={`/mac/yeni?grup=${group.id}`} className="btn-primary w-full lg:w-auto">
-          <Icon name="plus" size={18} /> Maç oluştur
-        </Link>
       )}
-      {matches.length === 0 && (
-        <EmptyState title="Henüz maç yok" text={canEdit ? 'İlk maçı oluştur, üyeler katılımlarını bildirsin.' : 'Yönetici maç oluşturunca burada görünecek.'} />
-      )}
-      {section('Yaklaşan', upcoming)}
-      {section('Biten', finished)}
     </div>
   )
 }
@@ -239,67 +334,6 @@ function MembersTab({ group, canEdit }: { group: Group; canEdit: boolean }) {
           </div>
         )}
       </Sheet>
-    </div>
-  )
-}
-
-type Sort = 'ovr' | 'rating' | 'goals' | 'mvps'
-const SORTS: { id: Sort; label: string }[] = [
-  { id: 'ovr', label: 'Genel' },
-  { id: 'rating', label: 'Ort. rating' },
-  { id: 'goals', label: 'Gol' },
-  { id: 'mvps', label: 'MVP' },
-]
-
-/** Grup içi sıralama: istatistikler sadece bu grubun maçlarından hesaplanır */
-function RankingTab({ group }: { group: Group }) {
-  const { data } = useStore()
-  const [sort, setSort] = useState<Sort>('ovr')
-  const rows = useMemo(() => {
-    const ids = new Set(data.matches.filter((m) => m.groupId === group.id).map((m) => m.id))
-    const scoped: AppData = { ...data, matches: data.matches.filter((m) => ids.has(m.id)), votes: data.votes.filter((v) => ids.has(v.matchId)) }
-    // Genel rating kimliktir (tüm gruplar); diğer sütunlar bu grubun maçlarından
-    const s = membersOf(data, group).map((p) => ({ ...playerSummary(scoped, p), general: generalRating(data, p.id).current }))
-    const key = (x: (typeof s)[number]) => (sort === 'ovr' ? x.general : sort === 'rating' ? x.avgRating ?? -1 : sort === 'goals' ? x.goals : x.mvps)
-    return s.sort((a, b) => key(b) - key(a) || a.player.name.localeCompare(b.player.name, 'tr'))
-  }, [data, group, sort])
-
-  return (
-    <div className="space-y-3">
-      <div className="flex gap-2 overflow-x-auto">
-        {SORTS.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setSort(s.id)}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${sort === s.id ? 'bg-ink text-white' : 'bg-surface-2 text-muted'}`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <div className="card divide-y divide-line overflow-hidden">
-        {rows.map((r, i) => (
-          <Link key={r.player.id} to={`/oyuncu/${r.player.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-            <span className="w-5 text-center text-xs font-semibold text-muted">{i + 1}</span>
-            <Avatar player={r.player} size={36} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{r.player.name}</div>
-              <div className="text-xs text-muted">
-                {r.matches} maç · {r.goals} gol{r.mvps > 0 && ` · ⭐${r.mvps}`}
-              </div>
-            </div>
-            <RatingBadge value={r.avgRating} size="sm" />
-            <span
-              className="grid h-9 min-w-10 place-items-center rounded-lg px-1 text-sm font-extrabold tabular-nums"
-              style={{ background: ratingColor(r.general) + '33', color: ratingColor(r.general) }}
-              title="Genel rating"
-            >
-              {fmtGeneral(r.general)}
-            </span>
-          </Link>
-        ))}
-      </div>
-      <p className="px-1 text-xs text-muted">Sıralama sadece bu grubun maçlarından hesaplanır. Oyuncu kartları ise tüm gruplardaki oylardan oluşur.</p>
     </div>
   )
 }

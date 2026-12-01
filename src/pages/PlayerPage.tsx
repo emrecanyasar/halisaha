@@ -5,6 +5,7 @@ import { useStore } from '../store/StoreContext'
 import { AttrBars, FormChart, RadarChart } from '../components/Charts'
 import { Avatar, EmptyState, Icon, PageHeader, RatingBadge, Stat } from '../components/ui'
 import PlayerCard from '../components/PlayerCard'
+import PhotoPicker from '../components/PhotoPicker'
 import { positionText } from '../lib/constants'
 import RatingHistoryCard from '../components/RatingHistory'
 import { generalRating, participants, playerSummary, score, sideOf } from '../lib/stats'
@@ -119,6 +120,12 @@ export default function PlayerPage() {
             Herkes 7.2 ile başlar; {groupsOf.length > 1 ? `${groupsOf.length} gruptaki ` : ''}her maçtan sonra maç puanına göre güncellenir. Özellikler maç oylarının ortalamasıdır.
           </p>
         </div>
+        {canEditPlayer(data, player.id) && !player.photoUrl && (
+          <div className="card p-4">
+            <div className="mb-3 text-sm font-bold">{isSelf ? 'Kartına fotoğraf ekle' : 'Oyuncuya fotoğraf ekle'}</div>
+            <PhotoPicker player={player} />
+          </div>
+        )}
         {/* Profil kartı */}
         <div className="card p-4">
           <div className="flex items-center gap-4">

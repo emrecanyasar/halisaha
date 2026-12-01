@@ -25,6 +25,8 @@ export interface Player {
   foot: Foot
   /** Forma bedeni */
   size?: ShirtSize
+  /** Profil fotoğrafı (kartta ve avatarlarda görünür) */
+  photoUrl?: string
   createdAt: string
 }
 
@@ -154,6 +156,8 @@ export interface Group {
   isPublic: boolean
   /** Örnek (demo) grup: her açılışta yeniden üretilir, katılınamaz */
   demo?: boolean
+  /** Kapak fotoğrafı */
+  coverUrl?: string
   createdAt: string
 }
 

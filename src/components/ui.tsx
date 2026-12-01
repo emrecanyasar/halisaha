@@ -39,8 +39,18 @@ export function NormTag({ value, digits = 1, kind = 'N', className = '' }: { val
   )
 }
 
-export function Avatar({ player, size = 40, color }: { player: Pick<Player, 'name' | 'number'> | undefined; size?: number; color?: string }) {
+export function Avatar({ player, size = 40, color }: { player: (Pick<Player, 'name' | 'number'> & { photoUrl?: string }) | undefined; size?: number; color?: string }) {
   const bg = color ?? '#334155'
+  if (player?.photoUrl)
+    return (
+      <img
+        src={player.photoUrl}
+        alt=""
+        loading="lazy"
+        className="inline-block shrink-0 rounded-full object-cover ring-2 ring-black/5"
+        style={{ width: size, height: size, background: bg }}
+      />
+    )
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-black/5"

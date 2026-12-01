@@ -18,28 +18,27 @@ export const ATTR_LABELS: Record<AttrKey, AttrLabel> = {
 }
 
 /**
- * Kalecinin 5 özelliği (FIFA kartlarındaki gibi). Veride aynı 5 alanda tutulur,
- * sadece anlamları farklıdır.
+ * Kalecinin 6 özelliği (halısahaya göre). Veride saha oyuncularıyla aynı 6 alanda tutulur,
+ * sadece anlamları farklıdır: hız alanı kalecide "karşı karşıya", pas alanı "uzaktan şut".
  */
 export const GK_ATTR_LABELS: Record<AttrKey, AttrLabel> = {
   hucum: { short: 'REF', long: 'Refleks', hint: 'Yakın mesafe şutlara tepki' },
   teknik: { short: 'ELL', long: 'Elle kontrol', hint: 'Topu tutma, sektirmeme' },
-  pas: { short: 'VUR', long: 'Vuruş / Oyun başlatma', hint: 'Degaj, ayakla ve elle pas' },
+  pas: { short: 'UZK', long: 'Uzaktan şut', hint: 'Uzaktan gelen şutları kurtarma' },
   savunma: { short: 'POZ', long: 'Pozisyon alma', hint: 'Kalede yer tutma, açı kapatma' },
-  fizik: { short: 'UÇM', long: 'Uçma / Çıkış', hint: 'Plonjon, birebirde çıkış' },
-  // Kalecide hız sorulmaz ve kartta görünmez (ağırlığı 0)
-  hiz: { short: 'HIZ', long: 'Hız', hint: 'Çabukluk' },
+  fizik: { short: 'UÇM', long: 'Uçma', hint: 'Plonjon, köşelere uzanma' },
+  hiz: { short: 'KAR', long: 'Karşı karşıya', hint: 'Birebirde çıkış, karşı karşıya pozisyonları kurtarma' },
 }
 
 /**
  * Kartta, oylamada ve grafiklerde özelliklerin gösterim sırası (FIFA kartı gibi).
- * Saha oyuncusu: HIZ, ŞUT, PAS, DRİ, DEF, FİZ. Kaleci: UÇM, ELL, VUR, REF, POZ (hız yok).
+ * Saha oyuncusu: HIZ, ŞUT, PAS, DRİ, DEF, FİZ. Kaleci: REF, KAR, UZK, POZ, UÇM, ELL.
  * Not: veri ve kadro linkleri ATTR_KEYS sırasını kullanır; bu sadece gösterim.
  */
 export const ATTR_ORDER: readonly AttrKey[] = ['hiz', 'hucum', 'pas', 'teknik', 'savunma', 'fizik']
-const GK_ORDER: readonly AttrKey[] = ['fizik', 'teknik', 'pas', 'hucum', 'savunma']
+const GK_ORDER: readonly AttrKey[] = ['hucum', 'hiz', 'pas', 'savunma', 'fizik', 'teknik']
 
-/** Mevkide oylanan ve kartta görünen özellikler, gösterim sırasıyla: kalecide 5, saha oyuncularında 6 */
+/** Mevkide oylanan ve kartta görünen özellikler, gösterim sırasıyla (herkeste 6) */
 export const attrKeysFor = (position?: Position): readonly AttrKey[] => (position === 'KL' ? GK_ORDER : ATTR_ORDER)
 
 export const attrLabels = (position?: Position) => (position === 'KL' ? GK_ATTR_LABELS : ATTR_LABELS)
@@ -50,13 +49,14 @@ export const attrLabels = (position?: Position) => (position === 'KL' ? GK_ATTR_
  * ("tepki" çıkarılıp yeniden ölçeklendi; kalecide refleksin içine katıldı) ve halısaha mevkilerine
  * harmanlandı: Atak = %50 santrfor + %25 forvet + %25 kanat, Orta saha = defansif / merkez /
  * ofansif orta saha eşit, Defans = %70 stoper + %30 bek. Hız en fazla %10.
+ * Kaleci halısahaya göre: refleks, karşı karşıya ve uzaktan şut öne çıkar (kalecide hız alanı = karşı karşıya).
  * Kaynak: fifauteam.com, FIFA 18 Player Ratings Guide.
  */
 export const ATTR_WEIGHTS: Record<Position, Record<AttrKey, number>> = {
   ATK: { hucum: 0.45, teknik: 0.26, pas: 0.14, savunma: 0, fizik: 0.05, hiz: 0.1 },
   OS: { hucum: 0.12, teknik: 0.22, pas: 0.38, savunma: 0.18, fizik: 0.07, hiz: 0.03 },
   SAV: { hucum: 0, teknik: 0.05, pas: 0.09, savunma: 0.63, fizik: 0.18, hiz: 0.05 },
-  KL: { hucum: 0.32, teknik: 0.21, pas: 0.05, savunma: 0.21, fizik: 0.21, hiz: 0 },
+  KL: { hucum: 0.25, hiz: 0.2, pas: 0.15, savunma: 0.15, fizik: 0.15, teknik: 0.1 },
 }
 
 /** Mevki için en önemli iki özellik (oylamada "önemli" etiketi) */
