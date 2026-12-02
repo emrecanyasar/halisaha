@@ -21,6 +21,7 @@ import NewOpponentAdPage from './pages/NewOpponentAdPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ArenaPage from './pages/ArenaPage'
 
 export default function App() {
   return (
@@ -58,6 +59,10 @@ export default function App() {
           <Route path="profil" element={<ProfilePage />} />
           <Route path="ayarlar" element={<SettingsPage />} />
         </Route>
+      </Route>
+      {/* Mini maç: tam ekran, menüsüz */}
+      <Route element={<RequireAuth />}>
+        <Route path="arena/:oda" element={<ArenaPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

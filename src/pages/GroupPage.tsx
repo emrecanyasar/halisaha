@@ -10,6 +10,8 @@ import CoverPicker from '../components/CoverPicker'
 import { playerSummary } from '../lib/stats'
 import { fmtGeneral, formatDayHeader, ratingColor } from '../lib/utils'
 import { membersOf } from '../lib/groups'
+import { newRoomId } from '../lib/arena/net'
+import { REMOTE } from '../lib/supabase'
 import type { AppData, Group, Match, Player } from '../types'
 
 type Tab = 'maclar' | 'siralama'
@@ -85,6 +87,16 @@ export default function GroupPage() {
               {group.demo && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Örnek grup</span>}
             </div>
           </div>
+          {isMember && REMOTE && !group.demo && (
+            <button
+              onClick={() => nav(`/arena/${newRoomId()}?grup=${group.id}`, { state: { host: true } })}
+              className="flex shrink-0 items-center gap-2 rounded-xl bg-white/20 px-3 py-2 text-sm font-semibold backdrop-blur hover:bg-white/30"
+              title="Grup arkadaşlarınla tarayıcıda mini maç oyna"
+            >
+              <Icon name="ball" size={16} />
+              <span className="hidden sm:inline">Mini maç</span>
+            </button>
+          )}
           {isMember && !group.demo && (
             <button
               onClick={copyInvite}
