@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
 import StadiumPitch, { toStadiumPercent } from '../components/StadiumPitch'
+import ShareBar from '../components/ShareBar'
 import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, RatingBadge, Sheet } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
 import { BONUS } from '../lib/bonus'
@@ -379,6 +380,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
         <div className="space-y-2">
           {pitch}
           {hint}
+          <ShareBar match={match} ratings={revealed ? new Map([...ratings].map(([k, v]) => [k, v.rating])) : generals} />
         </div>
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <div className="min-w-0 space-y-4">
