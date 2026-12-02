@@ -173,6 +173,34 @@ function PitchSvg() {
   )
 }
 
+/** Gol ikonu: beyaz top */
+function Ball() {
+  return (
+    <svg viewBox="0 0 20 20" className="inline-block h-[1.25em] w-[1.25em] align-[-.25em]" aria-label="Gol">
+      <circle cx="10" cy="10" r="9" fill="#fff" stroke="#0f172a" strokeWidth="1" />
+      <path d="M10 6.2l3.3 2.4-1.3 3.9H8l-1.3-3.9z" fill="#0f172a" />
+      <path d="M10 1.2v5M13.3 8.6l4.6-1.6M12 12.5l2.9 4.1M8 12.5l-2.9 4.1M6.7 8.6L2.1 7" stroke="#0f172a" strokeWidth="1" />
+    </svg>
+  )
+}
+
+/** Asist ikonu: krampon (rengi currentColor) */
+function Cleat() {
+  return (
+    <svg viewBox="0 0 22 14" className="inline-block h-[1.1em] w-[1.45em] align-[-.15em]" aria-label="Asist">
+      <path d="M1.6 9.6C1.3 7.6 2.2 6.2 4 6l4.2-.5c1.2-1.7 2.8-3.1 4.5-3.1h1.2c.5 1.8 2.3 2.9 4.5 3.7 1.7.6 2.4 2 2.1 3.5z" fill="currentColor" />
+      <path d="M12.4 4.2l1.8 1.6M11.2 5.3l1.8 1.5" stroke="#0f172a" strokeWidth=".9" strokeLinecap="round" opacity=".55" />
+      <rect x="1.4" y="9.4" width="19.2" height="1.8" rx=".9" fill="currentColor" opacity=".8" />
+      <g fill="currentColor">
+        <rect x="3" y="11" width="1.6" height="2.2" rx=".4" />
+        <rect x="6.6" y="11" width="1.6" height="2.2" rx=".4" />
+        <rect x="12.4" y="11" width="1.6" height="2.2" rx=".4" />
+        <rect x="16.6" y="11" width="1.6" height="2.2" rx=".4" />
+      </g>
+    </svg>
+  )
+}
+
 export default function StadiumPitch({ match, players, editable, onSlotClick, onMove, pitchRef, highlight, generals, ratings, mvpId, goalsBy, assistsBy, footer }: Props) {
   const innerRef = useRef<HTMLDivElement>(null)
   const plane = pitchRef ?? innerRef
@@ -390,13 +418,14 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                       ) : (
                         <span className={`grid h-10 w-10 place-items-center rounded-full border-2 border-dashed text-lg ${isTarget ? 'border-amber-300 bg-amber-300/30' : 'border-white/60 bg-black/25'}`}>+</span>
                       )}
-                      <span className="mt-0.5 whitespace-nowrap rounded-[5px] bg-white px-1.5 py-px text-[10px] font-extrabold text-slate-900 shadow">
+                      <span className={`mt-0.5 whitespace-nowrap bg-white px-1.5 py-px text-[10px] font-extrabold text-slate-900 shadow ${g > 0 || a > 0 ? 'rounded-t-[5px]' : 'rounded-[5px]'}`}>
                         {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
                       </span>
                       {(g > 0 || a > 0) && (
-                        <span className="mt-0.5 flex gap-0.5 text-[9.5px] font-black">
-                          {g > 0 && <span className="rounded bg-slate-900/85 px-1 leading-[1.5]">⚽{g > 1 ? ` ${g}` : ''}</span>}
-                          {a > 0 && <span className="rounded bg-slate-900/85 px-1 leading-[1.5]">A{a > 1 ? ` ${a}` : ''}</span>}
+                        // İsim çipine yapışık koyu şerit: gol (top) ve asist (krampon)
+                        <span className="flex gap-1.5 whitespace-nowrap rounded-b-[5px] bg-slate-900 px-[5px] text-[9.5px] font-black leading-[1.5] text-white shadow">
+                          {g > 0 && <span className="inline-flex items-center gap-0.5"><Ball />{g > 1 && g}</span>}
+                          {a > 0 && <span className="inline-flex items-center gap-0.5"><Cleat />{a > 1 && a}</span>}
                         </span>
                       )}
                     </div>
@@ -417,8 +446,8 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                 {goalList(side).map((id) => (
                   <span key={id} className="flex items-center gap-1.5 text-white/90">
                     <b className="font-extrabold">{players.get(id)?.name ?? '?'}</b>
-                    {(goalsBy?.get(id) ?? 0) > 0 && <span>⚽{(goalsBy?.get(id) ?? 0) > 1 ? ` ${goalsBy?.get(id)}` : ''}</span>}
-                    {(assistsBy?.get(id) ?? 0) > 0 && <small className="font-bold text-white/65">A{(assistsBy?.get(id) ?? 0) > 1 ? ` ${assistsBy?.get(id)}` : ''}</small>}
+                    {(goalsBy?.get(id) ?? 0) > 0 && <span className="inline-flex items-center gap-0.5"><Ball />{(goalsBy?.get(id) ?? 0) > 1 && goalsBy?.get(id)}</span>}
+                    {(assistsBy?.get(id) ?? 0) > 0 && <small className="inline-flex items-center gap-0.5 font-bold text-white/65"><Cleat />{(assistsBy?.get(id) ?? 0) > 1 && assistsBy?.get(id)}</small>}
                   </span>
                 ))}
                 {goalList(side).length === 0 && <span className="text-white/50">—</span>}
