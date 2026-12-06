@@ -5,6 +5,7 @@ import { fmtGeneral, ratingColor } from '../lib/utils'
 import { useStore } from '../store/StoreContext'
 import { Avatar, Icon } from './ui'
 import { adminGroups } from '../lib/groups'
+import type { Player } from '../types'
 
 const NAV = [
   { to: '/', label: 'Ana sayfa', icon: 'home', end: true, auth: false },
@@ -29,6 +30,11 @@ function Logo({ club }: { club?: string }) {
   )
 }
 
+/** Koyu tasarıma geçmiş sayfalar ("/" ile biten önek eşleşir) */
+const DARK_ROUTES = ['/', '/kadro', '/gruplarim', '/grup/']
+/** Maç detay sayfası (maç oluşturma, oy verme ve skor girme sayfaları hariç) */
+const MATCH_DETAIL = /^\/mac\/(?!yeni$)[^/]+$/
+
 const LANDING_NAV = [
   { to: '/', label: 'Ana sayfa', end: true },
   { to: '/kadro', label: 'Kadro kur', end: false },
@@ -36,9 +42,10 @@ const LANDING_NAV = [
   { to: '/rating-nasil', label: 'Rating nasıl?', end: false },
 ]
 
-/** Tanıtım sayfasının ince, köşesiz üst menüsü (tasarım A) */
-function LandingHeader() {
+/** Koyu ana sayfanın ince, köşesiz üst menüsü (tasarım 1A). Üyeye profil ve "Maç oluştur" gösterir. */
+function LandingHeader({ me, myGeneral, canCreate }: { me?: Player; myGeneral: number | null; canCreate: boolean }) {
   const { pathname } = useLocation()
+  const links = me ? NAV.map((n) => ({ to: n.to, label: n.label, end: n.end })) : LANDING_NAV
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-10 px-5 lg:h-[60px] lg:px-6">
@@ -49,16 +56,37 @@ function LandingHeader() {
           <span className="font-display text-[17px] text-white">HALISAHA</span>
         </Link>
         <nav className="hidden items-center gap-7 text-[11px] font-bold uppercase tracking-[0.14em] lg:flex">
-          {LANDING_NAV.map((n) => (
+          {links.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'text-brand' : 'text-white/60 hover:text-white')}>
               {n.label}
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-5 text-[11px] font-bold uppercase tracking-[0.14em]">
-          <Link to="/giris" state={{ from: pathname }} className="text-white/75 hover:text-white">Giriş yap</Link>
-          <Link to="/kayit" className="bg-brand px-4 py-2.5 text-black hover:brightness-110">Kayıt ol</Link>
-        </div>
+        {me ? (
+          <div className="ml-auto flex items-center gap-4">
+            {canCreate && (
+              <Link to="/mac/yeni" className="hidden bg-brand px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-black hover:brightness-110 lg:inline-flex">
+                + Maç oluştur
+              </Link>
+            )}
+            <Link to="/profil" className="flex items-center gap-2.5 text-xs font-semibold text-white" title="Hesabım">
+              <span className="hidden max-w-40 truncate sm:inline">{me.name}</span>
+              <span
+                className="px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums"
+                style={{ background: myGeneral != null ? ratingColor(myGeneral) + '26' : 'rgba(255,255,255,.08)', color: myGeneral != null ? ratingColor(myGeneral) : '#9aa0a6' }}
+                title="Genel ratingin"
+              >
+                {myGeneral != null ? fmtGeneral(myGeneral) : '–'}
+              </span>
+              <Avatar player={me} size={30} color="#22c55e" />
+            </Link>
+          </div>
+        ) : (
+          <div className="ml-auto flex items-center gap-5 text-[11px] font-bold uppercase tracking-[0.14em]">
+            <Link to="/giris" state={{ from: pathname }} className="text-white/75 hover:text-white">Giriş yap</Link>
+            <Link to="/kayit" className="bg-brand px-4 py-2.5 text-black hover:brightness-110">Kayıt ol</Link>
+          </div>
+        )}
       </div>
     </header>
   )
@@ -71,21 +99,23 @@ export default function Layout() {
   const me = data.players.find((p) => p.id === data.currentUserId)
   const { pathname } = useLocation()
   const nav = NAV.filter((n) => !n.auth || me)
-  // Giriş yapmamış ziyaretçinin ana sayfası koyu ve tam genişlikte (Landing)
+  // Yeni (koyu) tasarıma geçmiş sayfalar; giriş yapmamış ziyaretçinin ana sayfası ayrıca tam genişlikte (Landing)
+  const dark = DARK_ROUTES.some((r) => (r.endsWith('/') ? pathname.startsWith(r) : pathname === r)) || MATCH_DETAIL.test(pathname)
   const landing = pathname === '/' && !me
   // Sayfa kenarından çekince (overscroll) açık zemin görünmesin
   useEffect(() => {
-    document.documentElement.classList.toggle('theme-dark', landing)
-  }, [landing])
+    document.documentElement.classList.toggle('theme-dark', dark)
+  }, [dark])
   // Genel rating (kimlik): tüm gruplardaki maçlardan
   const myGeneral = useMemo(() => (me ? playerSummary(data, me).general : null), [data, me])
+  const canCreate = !!me && adminGroups(data).length > 0
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
 
   return (
-    <div className={`flex min-h-screen flex-col ${landing ? 'theme-dark' : ''}`}>
-      {landing ? <LandingHeader /> : (
+    <div className={`flex min-h-screen flex-col ${dark ? 'theme-dark' : ''}`}>
+      {dark ? <LandingHeader me={me} myGeneral={myGeneral} canCreate={canCreate} /> : (
       <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 px-4 lg:h-16 lg:px-6">
           <div className="lg:hidden">
@@ -120,7 +150,7 @@ export default function Layout() {
           </nav>
 
           <div className="flex items-center gap-3">
-            {me && adminGroups(data).length > 0 && (
+            {canCreate && (
               <Link to="/mac/yeni" className="btn-primary hidden py-2 lg:inline-flex">
                 <Icon name="plus" size={18} /> Maç oluştur
               </Link>

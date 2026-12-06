@@ -47,6 +47,7 @@ body {
   --radius-3xl: 0;
 }
 .theme-dark .card { box-shadow: none; }
+.theme-dark input, .theme-dark select, .theme-dark textarea { color-scheme: dark; }
 
 /* Büyük, geniş, kalın başlıklar */
 @utility font-display {

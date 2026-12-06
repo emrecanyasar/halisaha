@@ -1,6 +1,7 @@
 import type { Match, Player, TeamSide } from '../types'
 import { slotPos } from './pitch'
 import { shareOrDownloadPng } from './lineupImage'
+import { fmtGeneral, fmtMatch } from './utils'
 
 /**
  * Maç sayfasındaki kadroyu (stadyum gecesi teması) paylaşılabilir PNG olarak çizer:
@@ -72,7 +73,9 @@ export async function renderMatchPng({ match, players, ratings, dayLabel, rating
   const ids = (side: TeamSide) => (side === 'A' ? match.teamA : match.teamB).slots.filter((s): s is string => !!s)
   const avg = (side: TeamSide) => {
     const v = ids(side).map((id) => ratings.get(id)).filter((x): x is number => x != null)
-    return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : ''
+    if (!v.length) return ''
+    const m = v.reduce((a, b) => a + b, 0) / v.length
+    return match.status === 'finished' ? fmtMatch(m) : fmtGeneral(m)
   }
   const bw = 1040, bh = 130, bx = (CW - bw) / 2, by = 30
   ctx.fillStyle = '#070d19'
@@ -238,7 +241,7 @@ export async function renderMatchPng({ match, players, ratings, dayLabel, rating
       const rt = ratings.get(pid)
       if (rt != null) {
         ctx.font = font(900, 17)
-        const t = rt.toFixed(1)
+        const t = match.status === 'finished' ? fmtMatch(rt) : fmtGeneral(rt)
         const tw = ctx.measureText(t).width + 12
         ctx.fillStyle = ratingColor(rt)
         ctx.beginPath()

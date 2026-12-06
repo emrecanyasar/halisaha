@@ -110,12 +110,12 @@ export function GoalApproval({ match, open: openProp, onOpenChange }: { match: M
     const ids = team.slots.filter((s): s is string => !!s)
     const reported = ids.filter(claimed).length
     const status = c.tooManyGoals
-      ? { cls: 'bg-red-100 text-red-800', text: `${c.goals - c.score} gol fazla` }
+      ? { cls: 'bg-red-500/15 text-red-400', text: `${c.goals - c.score} gol fazla` }
       : c.tooManyAssists
-        ? { cls: 'bg-red-100 text-red-800', text: 'Asist golden fazla' }
+        ? { cls: 'bg-red-500/15 text-red-400', text: 'Asist golden fazla' }
         : c.unassigned > 0
-          ? { cls: 'bg-amber-100 text-amber-800', text: `${c.unassigned} gol sahipsiz` }
-          : { cls: 'bg-green-100 text-green-800', text: 'Skorla eşleşiyor' }
+          ? { cls: 'bg-amber-500/15 text-amber-500', text: `${c.unassigned} gol sahipsiz` }
+          : { cls: 'bg-brand-soft text-brand', text: 'Skorla eşleşiyor' }
     return (
       <div key={side} className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -135,7 +135,7 @@ export function GoalApproval({ match, open: openProp, onOpenChange }: { match: M
                 <Avatar player={p} size={30} color={team.color} />
                 <div className="min-w-[110px] flex-1">
                   <div className="truncate text-sm font-semibold">{p?.name}</div>
-                  <div className={`text-[11px] ${claimed(id) ? 'text-green-700' : 'text-muted'}`}>{claimed(id) ? 'Bildirdi' : 'Bildirmedi'}</div>
+                  <div className={`text-[11px] ${claimed(id) ? 'text-brand' : 'text-muted'}`}>{claimed(id) ? 'Bildirdi' : 'Bildirmedi'}</div>
                 </div>
                 <span className="flex items-center gap-1.5 text-xs text-muted">
                   Gol <Stepper label={`${p?.name} gol`} value={v.goals} onChange={(n) => set(id, 'goals', n)} />
@@ -161,7 +161,7 @@ export function GoalApproval({ match, open: openProp, onOpenChange }: { match: M
       </div>
       {teamBlock('A')}
       {teamBlock('B')}
-      {blocked && <p className="text-sm font-medium text-red-600">Bildirilen goller skoru, asistler golleri geçemez. Sayıları düzelt ya da skoru değiştir.</p>}
+      {blocked && <p className="text-sm font-medium text-red-500">Bildirilen goller skoru, asistler golleri geçemez. Sayıları düzelt ya da skoru değiştir.</p>}
       <div className="flex gap-2">
         {!match.goalsPending && (
           <button className="btn-ghost flex-1" onClick={() => setOpen(false)}>

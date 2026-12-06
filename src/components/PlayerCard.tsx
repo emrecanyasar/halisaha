@@ -1,6 +1,6 @@
 import type { Attributes, Player } from '../types'
 import { attrKeysFor, attrLabels } from '../lib/constants'
-import { initials } from '../lib/utils'
+import { fmtGeneral, initials } from '../lib/utils'
 
 /** Arka plansız fotoğrafın kenar solması: altta uzun geçiş, yanlarda %6 */
 const CUTOUT_MASK = 'linear-gradient(to bottom, #000 50%, transparent 100%), linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%)'
@@ -65,7 +65,7 @@ export default function PlayerCard({
 
         {/* üst sol: genel puan ve mevki */}
         <div className="absolute left-[9%] top-[12%] flex flex-col items-center leading-none">
-          <span className="text-[44px] font-black tracking-tight">{rating == null ? '–' : rating.toFixed(1)}</span>
+          <span className="text-[44px] font-black tracking-tight">{rating == null ? '–' : fmtGeneral(rating)}</span>
           <span className="mt-1 text-sm font-extrabold">{player.position}</span>
           {player.position2 && <span className="mt-0.5 text-[10px] font-bold opacity-70">{player.position2}</span>}
           <span className="mt-2 h-px w-7" style={{ background: t.line }} />

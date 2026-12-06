@@ -1,14 +1,16 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
-import StadiumPitch, { toStadiumPercent } from '../components/StadiumPitch'
+import StadiumPitch, { toStadiumPercent, type StadiumFigure } from '../components/StadiumPitch'
 import ShareBar from '../components/ShareBar'
-import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, RatingBadge, Sheet } from '../components/ui'
+import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, Sheet } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
 import { BONUS } from '../lib/bonus'
 import { balanceTeams, generalRating, isRevealed, matchMvp, matchRatings, participants, playerSummary, votingExpired, votingProgress } from '../lib/stats'
-import { fmtGeneral, formatDeadline, initials, timeLeft } from '../lib/utils'
+import { fmtGeneral, fmtMatch, formatDayHeader, formatDeadline, initials, ratingColor, timeLeft } from '../lib/utils'
 import { GoalApproval, GoalClaimCard } from '../components/GoalReport'
+import { shareMissing } from '../components/home/NextMatchCard'
+import { attendanceInfo } from '../lib/home'
 import type { Match, TeamSide } from '../types'
 
 export default function MatchPage() {
@@ -20,6 +22,7 @@ export default function MatchPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [votersOpen, setVotersOpen] = useState(false)
   const [goalEdit, setGoalEdit] = useState(!!match?.goalsPending)
+  const nav = useNavigate()
 
   if (!match)
     return (
@@ -31,32 +34,47 @@ export default function MatchPage() {
 
   const finished = match.status === 'finished'
   const prog = votingProgress(match, data.votes, data.currentUserId)
+  const showAttendanceBar = !finished && isMember && !!data.currentUserId
   return (
     <div>
-      <PageHeader
-        title={`${match.teamA.name} – ${match.teamB.name}`}
-        right={
-          <div className="flex items-center gap-2">
+      {/* İki satırlı başlık (tasarım S1B): üstte grup · tarih · saha, altta takımlar */}
+      <header className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-white/10 px-4 pb-4 pt-4 lg:px-0">
+        <button onClick={() => nav(-1)} className="grid h-10 w-10 shrink-0 place-items-center border border-white/20 hover:border-white/40" aria-label="Geri">
+          <Icon name="back" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted">
             {group &&
               (isMember ? (
-                <Link to={`/grup/${group.id}`} className="hidden rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-bold text-brand sm:inline">{group.name}</Link>
+                <Link to={`/grup/${group.id}`} className="text-brand hover:brightness-110">{group.name}</Link>
               ) : (
-                <span className="hidden rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-muted sm:inline">{group.name}</span>
+                group.name
               ))}
-            {finished && prog.total > 0 && (
-              <button className="btn-ghost py-2" onClick={() => setVotersOpen(true)} title="Oylamaya kim katıldı">
-                <Icon name="vote" size={16} /> {prog.done}/{prog.total}
-              </button>
-            )}
-            {canEdit && (
-              <button className="btn-ghost py-2" onClick={() => setEditOpen(true)}>
-                <Icon name="edit" size={16} /> Düzenle
-              </button>
-            )}
+            {' · '}
+            {finished ? `Maç sonu · ${formatDayHeader(match.date)}` : `${formatDayHeader(match.date)} · ${match.time}`}
+            {match.venue && ` · ${match.venue}`}
           </div>
-        }
-      />
-      <div className="px-4 lg:px-0">
+          <h1 className="mt-2 font-display text-[clamp(26px,5vw,40px)]">
+            <span style={{ color: visible(match.teamA.color) }}>{match.teamA.name.toLocaleUpperCase('tr')}</span>{' '}
+            <span className="text-[0.6em] text-white/35">vs</span> {match.teamB.name.toLocaleUpperCase('tr')}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          {finished && prog.total > 0 && (
+            <button className={btnGhost} onClick={() => setVotersOpen(true)} title="Oylamaya kim katıldı">
+              <Icon name="vote" size={15} /> Oylama {prog.done}/{prog.total}
+            </button>
+          )}
+          {canEdit && (
+            <button className={btnGreen} onClick={() => setEditOpen(true)}>
+              <Icon name="edit" size={15} /> Düzenle
+            </button>
+          )}
+        </div>
+      </header>
+      {/* Telefon, maç sonu: önce maçın oyuncusu ve senin ratingin ya da oy çağrısı (tasarım MS-B) */}
+      {finished && <PostHighlights match={match} />}
+      <div className={`px-4 lg:px-0 ${showAttendanceBar ? 'pb-36 lg:pb-0' : ''}`}>
         <LineupTab
           match={match}
           asideTop={finished ? <PostAside match={match} goalEdit={goalEdit} setGoalEdit={setGoalEdit} /> : <PreAside match={match} />}
@@ -80,16 +98,11 @@ export default function MatchPage() {
               </>
             ) : undefined
           }
-          asideBottom={
-            finished ? (
-              <div>
-                <h2 className="mb-3 text-lg font-bold">Ratingler</h2>
-                <RatingsTab match={match} />
-              </div>
-            ) : null
-          }
+          asideBottom={finished ? <RatingsTab match={match} /> : null}
         />
       </div>
+      {/* Telefon, maç önü: alta yapışık katılım çubuğu (tasarım MO-B) */}
+      {showAttendanceBar && <AttendanceBar match={match} />}
       <Sheet open={votersOpen} onClose={() => setVotersOpen(false)} title="Oylamaya katılım">
         <VotersList match={match} voterIds={prog.voterIds} closed={isRevealed(match, data.votes)} />
       </Sheet>
@@ -104,10 +117,10 @@ export default function MatchPage() {
 function PreAside({ match }: { match: Match }) {
   const { canEdit } = useGroupAccess(match.groupId)
   return (
-    <div className="card space-y-3 p-4">
+    <div className="space-y-3">
       <Attendance match={match} />
       {canEdit && (
-        <Link to={`/mac/${match.id}/sonuc`} className="btn-primary w-full">
+        <Link to={`/mac/${match.id}/sonuc`} className={`${btnGreen} w-full`}>
           Maçı bitir · skoru gir
         </Link>
       )}
@@ -120,7 +133,7 @@ function PostAside({ match, goalEdit, setGoalEdit }: { match: Match; goalEdit: b
   return (
     <div id="gol-onayi" className="space-y-4 empty:hidden">
       {match.goalsPending && match.goals.length > 0 && (
-        <p className="rounded-xl bg-surface-2 p-3 text-xs text-muted">Golcüler ve asistler, oyuncuların bildirimi ve yönetici onayından sonra sahada görünecek.</p>
+        <p className="border-l-2 border-amber-500 bg-surface-2 p-3 text-xs text-muted">Golcüler ve asistler, oyuncuların bildirimi ve yönetici onayından sonra sahada görünecek.</p>
       )}
       <GoalPanels match={match} open={goalEdit} onOpenChange={setGoalEdit} />
     </div>
@@ -150,30 +163,23 @@ function Attendance({ match }: { match: Match }) {
   const need = match.playersPerSide * 2
   return (
     <div>
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-sm font-bold">Katılım</span>
-        <span className={yes.length >= need ? 'font-bold text-brand' : 'text-muted'}>
-          {yes.length}/{need} geliyor{no.length > 0 && ` · ${no.length} gelmiyor`}
-        </span>
-      </div>
-      {yes.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {yes.map((id) => (
-            <span key={id} className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-800">{players.get(id)?.name ?? '?'}</span>
-          ))}
+      <BigTitle title="Katılım" right={<span className={`font-display text-2xl ${yes.length >= need ? 'text-brand' : 'text-amber-500'}`}>{yes.length}/{need}</span>} />
+      {yes.map((id) => (
+        <div key={id} className="flex items-center gap-2.5 border-b border-white/6 py-2 text-[13px]">
+          <Avatar player={players.get(id)} size={28} />
+          <span className="flex-1 truncate">{players.get(id)?.name ?? '?'}</span>
+          <span className="text-[10px] font-extrabold tracking-[0.12em] text-brand">GELİYOR</span>
         </div>
-      )}
+      ))}
+      {no.length > 0 && <p className="pt-2 text-xs text-muted">{no.length} kişi gelmiyor</p>}
       {isMember && me && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            onClick={() => store.setAttendance(match.id, me, mine === 'yes' ? null : 'yes')}
-            className={`rounded-xl py-2.5 text-sm font-bold ${mine === 'yes' ? 'bg-brand text-white' : 'bg-surface-2 hover:bg-line'}`}
-          >
+        <div className="mt-3 grid grid-cols-2 gap-1.5">
+          <button onClick={() => store.setAttendance(match.id, me, mine === 'yes' ? null : 'yes')} className={mine === 'yes' ? btnGreen : btnGhost}>
             {mine === 'yes' ? '✓ Geliyorum' : 'Geliyorum'}
           </button>
           <button
             onClick={() => store.setAttendance(match.id, me, mine === 'no' ? null : 'no')}
-            className={`rounded-xl py-2.5 text-sm font-bold ${mine === 'no' ? 'bg-red-600 text-white' : 'bg-surface-2 hover:bg-line'}`}
+            className={mine === 'no' ? 'btn-hero bg-red-600 text-white' : btnGhost}
           >
             {mine === 'no' ? '✕ Gelmiyorum' : 'Gelmiyorum'}
           </button>
@@ -181,6 +187,44 @@ function Attendance({ match }: { match: Match }) {
       )}
     </div>
   )
+}
+
+const btnGhost =
+  'btn-hero border border-white/20 py-2.5 hover:border-brand hover:text-brand disabled:opacity-40'
+const btnGreen = 'btn-hero bg-brand py-2.5 text-black hover:brightness-110 disabled:opacity-40'
+
+/** Koyu zeminde okunmayacak kadar koyu takım rengi yerine beyaz */
+const visible = (c: string) => (c === '#111827' ? '#f4f4f5' : c)
+
+/** Kenarlıksız bölüm başlığı (tasarım S6C) */
+function BigTitle({ title, right }: { title: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-white/15 pb-2.5">
+      <h2 className="font-display text-2xl">{typeof title === 'string' ? title.toLocaleUpperCase('tr') : title}</h2>
+      {right}
+    </div>
+  )
+}
+
+const FIGURE_KEY = 'halisaha:mac-figur'
+
+/** Sahadaki oyuncu görünümü (fotoğraf / kart): kişiye özel, bu tarayıcıda hatırlanır */
+function useFigure() {
+  const [figure, setFigure] = useState<StadiumFigure>(() => {
+    try {
+      return localStorage.getItem(FIGURE_KEY) === 'card' ? 'card' : 'photo'
+    } catch {
+      return 'photo'
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(FIGURE_KEY, figure)
+    } catch {
+      /* yoksay */
+    }
+  }, [figure])
+  return [figure, setFigure] as const
 }
 
 /**
@@ -222,6 +266,13 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
     for (const id of participants(match)) m.set(id, generalRating(data, id).current)
     return m
   }, [data, match])
+  // Kart görünümü için genel puan (0-99), maç önü ve sonu
+  const cardValues = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const id of participants(match)) m.set(id, Math.round(generalRating(data, id).current * 10))
+    return m
+  }, [data, match])
+  const [figure, setFigure] = useFigure()
   const inMatch = new Set(participants(match))
   const bench = members.filter((p) => !inMatch.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'tr'))
   const current = picker ? (picker.side === 'A' ? match.teamA : match.teamB).slots[picker.index] : null
@@ -263,15 +314,16 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
   }
 
   const controls = editable && (
-    <div className="card space-y-3 p-3">
+    <div className="space-y-3">
+      <BigTitle title="Yönetici" right={<span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Kadro ayarları</span>} />
       <div>
         <div className="label">Kişi sayısı (takım başı)</div>
-        <div className="flex gap-1.5 overflow-x-auto">
+        <div className="flex gap-0.5 overflow-x-auto">
           {Object.keys(FORMATIONS).map(Number).map((n) => (
             <button
               key={n}
               onClick={() => store.setPlayersPerSide(match.id, n)}
-              className={`min-w-10 flex-1 rounded-lg py-2 text-sm font-bold ${match.playersPerSide === n ? 'bg-brand text-white' : 'bg-surface-2'}`}
+              className={`min-w-10 flex-1 py-2 text-sm font-bold ${match.playersPerSide === n ? 'bg-brand text-black' : 'bg-surface-2 hover:bg-line'}`}
             >
               {n}
             </button>
@@ -284,7 +336,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
           return (
             <div key={side}>
               <div className="label flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full ring-1 ring-black/10" style={{ background: team.color }} /> {team.name} dizilişi
+                <span className="h-2 w-2 ring-1 ring-white/20" style={{ background: team.color }} /> {team.name} dizilişi
               </div>
               <select
                 className="input py-2"
@@ -301,12 +353,12 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
           )
         })}
       </div>
-      <div className="flex gap-2">
-        <button className="btn-ghost flex-1" onClick={() => setBalanceOpen(true)}>
-          <Icon name="shuffle" size={16} /> Dengeli takım kur
+      <div className="flex gap-1.5">
+        <button className={`${btnGhost} flex-1`} onClick={() => setBalanceOpen(true)}>
+          <Icon name="shuffle" size={15} /> Dengeli takım kur
         </button>
         <button
-          className="btn-ghost"
+          className={btnGhost}
           onClick={() => {
             const empty = Array<string | null>(match.playersPerSide).fill(null)
             store.setLineups(match.id, [...empty], [...empty])
@@ -320,20 +372,17 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
 
   const benchList = editable && bench.length > 0 && (
     <div>
-      <div className="section-title flex items-center justify-between">
-        <span>Kadroda olmayanlar ({bench.length})</span>
-        {editable && <span className="normal-case tracking-normal">Sahaya sürükle</span>}
-      </div>
-      <div className="card flex flex-wrap gap-2 p-3">
+      <BigTitle title="Yedekte" right={<span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">{bench.length} kişi · sahaya sürükle</span>} />
+      <div className="flex flex-wrap gap-1.5 pt-3">
         {bench.map((p) => (
           <span
             key={p.id}
             onPointerDown={(e) => startBenchDrag(e, p.id)}
-            className={`flex shrink-0 select-none items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-xs font-medium ${
+            className={`flex shrink-0 select-none items-center gap-1.5 border border-line py-0.5 pl-0.5 pr-2.5 text-xs font-medium ${
               editable ? 'cursor-grab touch-pan-x hover:border-brand active:cursor-grabbing' : ''
             } ${benchDrag?.playerId === p.id ? 'opacity-40' : ''}`}
           >
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-surface-2 text-[10px] font-bold">{p.number || initials(p.name)}</span>
+            <Avatar player={p} size={24} />
             {p.name}
             <span className="text-muted">{p.position}</span>
           </span>
@@ -368,6 +417,8 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
       goalsBy={goalsBy}
       assistsBy={assistsBy}
       footer={pitchFooter}
+      figure={figure}
+      cardValues={cardValues}
     />
   )
 
@@ -378,6 +429,16 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
       {/* Saha tam genişlikte; kartlar altında (masaüstünde iki sütun) */}
       <div className="space-y-4">
         <div className="space-y-2">
+          {/* Oyuncu görünümü: fotoğraf ya da kart (tasarım S4A / S4D) */}
+          <div className="flex justify-end">
+            <div className="flex border border-white/20 text-[10px] font-extrabold uppercase tracking-[0.12em]" role="radiogroup" aria-label="Oyuncu görünümü">
+              {(['photo', 'card'] as const).map((f) => (
+                <button key={f} role="radio" aria-checked={figure === f} onClick={() => setFigure(f)} className={`px-3 py-1.5 ${figure === f ? 'bg-brand text-black' : 'text-white/70 hover:text-white'}`}>
+                  {f === 'photo' ? 'Fotoğraf' : 'Kart'}
+                </button>
+              ))}
+            </div>
+          </div>
           {pitch}
           {hint}
           <ShareBar match={match} ratings={revealed ? new Map([...ratings].map(([k, v]) => [k, v.rating])) : generals} />
@@ -398,7 +459,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
       {benchDrag && dragged && (
         <div className="pointer-events-none fixed z-[60] -translate-x-1/2 -translate-y-1/2" style={{ left: benchDrag.x, top: benchDrag.y }}>
           <div className={`flex flex-col items-center gap-0.5 transition-transform ${benchDrag.over ? 'scale-110' : ''}`}>
-            <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-brand text-sm font-bold text-white shadow-xl">
+            <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-brand text-sm font-bold text-black shadow-xl">
               {dragged.number || initials(dragged.name)}
             </span>
             <span className="rounded bg-black/70 px-1.5 text-[11px] font-semibold text-white">{dragged.name}</span>
@@ -411,7 +472,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
           <div className="space-y-1">
             {current && (
               <button
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-red-600 hover:bg-surface-2"
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-red-500 hover:bg-surface-2"
                 onClick={() => {
                   store.assignSlot(match.id, picker.side, picker.index, null)
                   setPicker(null)
@@ -443,7 +504,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
                       <div className="text-sm font-semibold">{p.name}</div>
                       <div className="text-xs text-muted">
                         {positionText(p)}
-                        {where && <span className="text-amber-600"> · {where} kadrosunda (yer değiştirir)</span>}
+                        {where && <span className="text-amber-500"> · {where} kadrosunda (yer değiştirir)</span>}
                       </div>
                     </div>
                     <span className="text-xs font-bold text-muted">{fmtGeneral(s.general)}</span>
@@ -529,32 +590,24 @@ function RatingsTab({ match }: { match: Match }) {
   if (!revealed) {
     return (
       <div className="space-y-4">
-        <div className="card flex flex-col items-center gap-3 p-6 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-muted">
-            <Icon name="lock" />
-          </span>
-          <div className="font-bold">Oylama devam ediyor</div>
+        <BigTitle
+          title={<span className="flex items-center gap-2.5"><Icon name="lock" size={20} /> OYLAMA SÜRÜYOR</span>}
+          right={<span className="font-display text-2xl text-brand">{prog.done}/{prog.total}</span>}
+        />
+        <div className="max-w-xl space-y-3">
           {match.votingDeadline && timeLeft(match.votingDeadline) && (
-            <div className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-              ⏱ {timeLeft(match.votingDeadline)} kaldı · {formatDeadline(match.votingDeadline)}
+            <div className="inline-block bg-amber-500/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-amber-500">
+              {timeLeft(match.votingDeadline)} kaldı · {formatDeadline(match.votingDeadline)}
             </div>
           )}
+          <div className="h-1.5 bg-surface-2">
+            <div className="h-full bg-brand" style={{ width: `${(prog.done / Math.max(1, prog.total)) * 100}%` }} />
+          </div>
           <p className="text-sm text-muted">
             Kime ne verildiği hiçbir zaman gösterilmez. Herkes oy verince{match.votingDeadline ? ', süre dolunca' : ''} ya da yönetici kapatınca ratingler açılır.
           </p>
-          <div className="w-full">
-            <div className="mb-1 flex justify-between text-xs text-muted">
-              <span>Oy verenler</span>
-              <span>
-                {prog.done}/{prog.total}
-              </span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-brand" style={{ width: `${(prog.done / Math.max(1, prog.total)) * 100}%` }} />
-            </div>
-          </div>
           {iPlayed ? (
-            <Link to={`/mac/${match.id}/oy`} className="btn-primary w-full">
+            <Link to={`/mac/${match.id}/oy`} className={`${btnGreen} w-full`}>
               {iVoted ? 'Oylarımı düzenle' : 'Oy ver'}
             </Link>
           ) : (
@@ -562,17 +615,17 @@ function RatingsTab({ match }: { match: Match }) {
           )}
         </div>
         {canEdit && (
-          <div className="card space-y-2 p-4">
-            <div className="text-sm font-bold">Yönetici</div>
-            <div className="flex flex-wrap gap-2">
-              <span className="self-center text-xs text-muted">Süreyi uzat:</span>
+          <div className="max-w-xl space-y-3 pt-2">
+            <BigTitle title="Yönetici" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs text-muted">Süreyi uzat:</span>
               {[6, 24].map((h) => (
-                <button key={h} className="btn-ghost py-1.5 text-xs" onClick={() => store.extendVoting(match.id, h)}>
+                <button key={h} className={btnGhost} onClick={() => store.extendVoting(match.id, h)}>
                   +{h === 24 ? '1 gün' : `${h} saat`}
                 </button>
               ))}
             </div>
-            <button className="btn-ghost w-full" onClick={() => store.setVotingClosed(match.id, true)}>
+            <button className={`${btnGhost} w-full`} onClick={() => store.setVotingClosed(match.id, true)}>
               Oylamayı şimdi kapat ve ratingleri aç
             </button>
           </div>
@@ -592,68 +645,75 @@ function RatingsTab({ match }: { match: Match }) {
         const shown = match.goalsPending ? [] : match.goals
         const goals = shown.filter((g) => g.scorerId === id).length
         const assists = shown.filter((g) => g.assistId === id).length
+        const isMvp = mvp?.playerId === id
+        const meta = [
+          p && positionText(p),
+          goals > 0 && `${goals} gol`,
+          assists > 0 && `${assists} asist`,
+          isMvp && mvp.mvpVotes > 0 ? `${mvp.mvpVotes} MVP oyu (+${BONUS.mvp.toFixed(1).replace('.', ',')})` : r ? `${r.votes} oy` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
         return (
-          mvp?.playerId === id ? (
-            // Maçın oyuncusu kendi satırında, vurgulu kart olarak
-            <Link key={id} to={`/oyuncu/${id}`} className="flex items-center gap-3 px-4 py-2.5" style={{ background: 'linear-gradient(135deg, rgba(55,77,245,.13), transparent 70%)' }}>
-              <Avatar player={p} size={34} color="#374df5" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
-                  {p?.name ?? 'Silinmiş oyuncu'}
-                  <span className="shrink-0 rounded bg-blue-600/10 px-1.5 text-[10px] font-bold uppercase tracking-wide text-blue-700">⭐ Maçın oyuncusu</span>
-                </div>
-                <div className="text-xs text-muted">
-                  {p && positionText(p)}
-                  {goals > 0 && ` · ⚽ ${goals}`}
-                  {assists > 0 && ` · 🅰️ ${assists}`}
-                  {mvp.mvpVotes > 0 ? ` · ${mvp.mvpVotes} MVP oyu (+${BONUS.mvp.toFixed(1).replace('.', ',')})` : r ? ` · ${r.votes} oy` : ''}
-                </div>
-              </div>
-              <RatingBadge value={r?.rating} />
-            </Link>
-          ) : (
-          <Link key={id} to={`/oyuncu/${id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
-            <Avatar player={p} size={34} color={team.color} />
+          <Link
+            key={id}
+            to={`/oyuncu/${id}`}
+            className="flex items-center gap-3 border-b border-white/6 py-2.5 hover:bg-white/3"
+            style={isMvp ? { background: 'linear-gradient(90deg, rgba(55,77,245,.25), transparent 75%)' } : undefined}
+          >
+            <Avatar player={p} size={34} color={isMvp ? '#374df5' : team.color} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{p?.name ?? 'Silinmiş oyuncu'}</div>
-              <div className="text-xs text-muted">
-                {p && positionText(p)}
-                {goals > 0 && ` · ⚽ ${goals}`}
-                {assists > 0 && ` · 🅰️ ${assists}`}
-                {r && ` · ${r.votes} oy`}
+              <div className="flex items-center gap-1.5 truncate text-[13px] font-bold">
+                {p?.name ?? 'Silinmiş oyuncu'}
+                {isMvp && <span className="shrink-0 bg-[#374df5] px-1.5 text-[9px] font-extrabold tracking-[0.12em] text-white">MAÇIN OYUNCUSU</span>}
               </div>
+              <div className="text-[11px] text-muted">{meta}</div>
             </div>
-            <RatingBadge value={r?.rating} />
+            <span className="font-display text-[22px] tabular-nums" style={{ color: r ? ratingColor(r.rating) : undefined }}>
+              {r ? fmtMatch(r.rating) : '–'}
+            </span>
           </Link>
-          )
         )
       })
   }
 
+  const avg = (side: TeamSide) => {
+    const vals = (side === 'A' ? match.teamA : match.teamB).slots.map((id) => (id ? ratings.get(id)?.rating : undefined)).filter((v): v is number => v != null)
+    return vals.length ? fmtMatch(vals.reduce((x, y) => x + y, 0) / vals.length) : null
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        {(['A', 'B'] as const).map((side) => (
-          <div key={side} className="min-w-0">
-            <div className="section-title flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full ring-1 ring-black/10" style={{ background: (side === 'A' ? match.teamA : match.teamB).color }} />
-              {(side === 'A' ? match.teamA : match.teamB).name}
+    <div id="ratingler" className="scroll-mt-20 space-y-5">
+      <div className="grid gap-8 md:grid-cols-2">
+        {(['A', 'B'] as const).map((side) => {
+          const team = side === 'A' ? match.teamA : match.teamB
+          return (
+            <div key={side} className="min-w-0">
+              <BigTitle
+                title={
+                  <span className="flex items-center gap-2.5">
+                    <span className="h-3.5 w-3.5 border border-white/20" style={{ background: team.color }} />
+                    {team.name.toLocaleUpperCase('tr')}
+                  </span>
+                }
+                right={avg(side) && <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Ort. {avg(side)}</span>}
+              />
+              <div>{teamList(side)}</div>
             </div>
-            <div className="card divide-y divide-line overflow-hidden">{teamList(side)}</div>
-          </div>
-        ))}
+          )
+        })}
       </div>
       <p className="text-center text-xs text-muted">
         Rating = maçta oynayan diğer oyuncuların kapalı oyları (her oy verenin en düşük ve en yüksek puanına göre düzeltilmiş) + gol, asist ve gol yememe bonusu. {prog.done}/{prog.total} kişi oy verdi.{' '}
         <Link to="/rating-nasil" className="font-semibold text-brand hover:underline">Rating nasıl belirleniyor?</Link>
       </p>
       {canEdit && (match.votingClosed || votingExpired(match)) && !prog.complete && (
-        <div className="card space-y-2 p-4">
-          <div className="text-sm font-bold">{match.votingClosed ? 'Oylama kapatıldı' : 'Oylama süresi doldu'}</div>
+        <div className="max-w-xl space-y-3">
+          <BigTitle title={match.votingClosed ? 'Oylama kapatıldı' : 'Oylama süresi doldu'} />
           <p className="text-xs text-muted">Oy vermeyenler için ek süre verip oylamayı yeniden açabilirsin. Açıkken ratingler tekrar gizlenir.</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {[6, 24, 48].map((h) => (
-              <button key={h} className="btn-ghost py-1.5 text-xs" onClick={() => store.extendVoting(match.id, h)}>
+              <button key={h} className={btnGhost} onClick={() => store.extendVoting(match.id, h)}>
                 +{h >= 24 ? `${h / 24} gün` : `${h} saat`} ek süre ver
               </button>
             ))}
@@ -675,7 +735,7 @@ function VotersList({ match, voterIds, closed = false }: { match: Match; voterId
       <Avatar player={players.get(id)} size={28} />
       <span className="min-w-0 flex-1 truncate">{players.get(id)?.name ?? 'Silinmiş oyuncu'}</span>
       {ok ? (
-        <span className="flex items-center gap-1 text-xs font-semibold text-green-700"><Icon name="check" size={14} /> Oy verdi</span>
+        <span className="flex items-center gap-1 text-xs font-semibold text-brand"><Icon name="check" size={14} /> Oy verdi</span>
       ) : (
         <span className="text-xs text-muted">{closed ? 'Oy vermedi' : 'Bekleniyor'}</span>
       )}
@@ -758,6 +818,144 @@ function InfoEdit({ match }: { match: Match }) {
       >
         <Icon name="trash" size={16} /> Maçı sil
       </ConfirmButton>
+    </div>
+  )
+}
+
+/**
+ * Telefon, maç önü (tasarım MO-B): ekranın altına yapışık katılım çubuğu. Kaydırırken hep görünür;
+ * katılımını bildirince tek satıra iner.
+ */
+function AttendanceBar({ match }: { match: Match }) {
+  const store = useStore()
+  const me = store.data.currentUserId
+  const { yes, need, missing } = attendanceInfo(match)
+  const mine = me ? match.attendance?.[me] : undefined
+  if (!me) return null
+  const set = (v: 'yes' | 'no') => store.setAttendance(match.id, me, mine === v ? null : v)
+  return (
+    <div className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 border-t-2 border-brand bg-surface px-4 py-2.5 lg:hidden">
+      <div className="mb-2 flex items-center justify-between text-xs">
+        <b>
+          {yes}/{need} geliyor
+        </b>
+        {missing > 0 ? (
+          <button onClick={() => shareMissing(match, missing)} className="min-h-8 font-extrabold uppercase tracking-[0.08em] text-amber-500">
+            {missing} eksik · paylaş
+          </button>
+        ) : (
+          <span className="font-extrabold uppercase tracking-[0.08em] text-brand">Kadro tamam</span>
+        )}
+      </div>
+      {mine ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className={`text-sm font-bold ${mine === 'yes' ? 'text-brand' : 'text-red-500'}`}>{mine === 'yes' ? '✓ Geliyorsun' : '✕ Gelmiyorsun'}</span>
+          <button onClick={() => set(mine === 'yes' ? 'no' : 'yes')} className="btn-hero h-11 border border-white/20">
+            {mine === 'yes' ? 'Gelemiyorum' : 'Geliyorum'}
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-1.5">
+          <button onClick={() => set('yes')} className="btn-hero h-12 bg-brand text-black">
+            Geliyorum
+          </button>
+          <button onClick={() => set('no')} className="btn-hero h-12 border border-white/20">
+            Gelmiyorum
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Telefon, maç sonu (tasarım MS-B): sahadan önce maçın oyuncusu ve senin ratingin (gücüne etkisiyle).
+ * Oylama sürüyorsa yerine büyük "Oy ver" çağrısı.
+ */
+function PostHighlights({ match }: { match: Match }) {
+  const { data } = useStore()
+  const players = usePlayerMap()
+  const me = data.currentUserId
+  const revealed = isRevealed(match, data.votes)
+  const prog = votingProgress(match, data.votes, me)
+  const iPlayed = !!me && participants(match).includes(me)
+
+  if (!revealed) {
+    if (!iPlayed) return null
+    return (
+      <div className="px-4 pt-4 lg:hidden">
+        {prog.iVoted ? (
+          <div className="flex items-center justify-between border border-line p-4 text-sm">
+            <span>
+              <b>Oyun alındı</b>
+              <span className="block text-xs text-muted">Ratingler herkes oy verince açılır · {prog.done}/{prog.total}</span>
+            </span>
+            <Link to={`/mac/${match.id}/oy`} className="btn-hero h-11 border border-white/20">
+              Düzenle
+            </Link>
+          </div>
+        ) : (
+          <Link to={`/mac/${match.id}/oy`} className="flex items-center justify-between bg-brand p-5 text-black">
+            <span>
+              <span className="block font-display text-4xl">OY VER</span>
+              <span className="mt-2 block text-[11px] font-extrabold uppercase tracking-[0.12em]">
+                {participants(match).length - 1} oyuncu · {prog.done}/{prog.total} oy verdi
+              </span>
+            </span>
+            <Icon name="arrow" size={30} />
+          </Link>
+        )}
+      </div>
+    )
+  }
+
+  const mvp = matchMvp(match, data.votes)
+  const mvpPlayer = mvp ? players.get(mvp.playerId) : undefined
+  const mine = me ? matchRatings(match, data.votes).get(me)?.rating : undefined
+  const step = me ? generalRating(data, me).steps.find((st) => st.match.id === match.id) : undefined
+  const shown = match.goalsPending ? [] : match.goals
+  const mvpGoals = mvp ? shown.filter((g) => g.scorerId === mvp.playerId).length : 0
+  const mvpAssists = mvp ? shown.filter((g) => g.assistId === mvp.playerId).length : 0
+  if (!mvp && mine == null) return null
+
+  return (
+    <div className="space-y-2 px-4 pt-4 lg:hidden">
+      {mvp && mvpPlayer && (
+        <Link to={`/oyuncu/${mvp.playerId}`} className="flex items-center gap-3 p-4" style={{ background: 'linear-gradient(135deg, #374df5, #1e2a8a)' }}>
+          <Avatar player={mvpPlayer} size={56} color="#374df5" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/75">Maçın oyuncusu</span>
+            <span className="mt-1.5 block truncate font-display text-[22px] text-white">{mvpPlayer.name.toLocaleUpperCase('tr')}</span>
+            <span className="text-[11px] text-white/80">
+              {[mvpGoals > 0 && `${mvpGoals} gol`, mvpAssists > 0 && `${mvpAssists} asist`, mvp.mvpVotes > 0 && `${mvp.mvpVotes} MVP oyu`].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <span className="font-display text-4xl text-white">{fmtMatch(mvp.rating)}</span>
+        </Link>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        {mine != null && (
+          <div className="border border-line p-3">
+            <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted">Senin ratingin</span>
+            <span className="mt-1.5 block font-display text-[28px]" style={{ color: ratingColor(mine) }}>
+              {fmtMatch(mine)}
+            </span>
+            {step && (
+              <span className={`text-[11px] font-bold ${step.after >= step.before ? 'text-brand' : 'text-red-500'}`}>
+                {step.after >= step.before ? '▲' : '▼'} güç {fmtGeneral(step.before)} → {fmtGeneral(step.after)}
+              </span>
+            )}
+          </div>
+        )}
+        <button
+          onClick={() => document.getElementById('ratingler')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className={`border border-line p-3 text-left ${mine == null ? 'col-span-2' : ''}`}
+        >
+          <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted">Tüm ratingler</span>
+          <span className="mt-1.5 block font-display text-[28px]">{participants(match).length}</span>
+          <span className="text-[11px] text-muted">oyuncu · listeye git ↓</span>
+        </button>
+      </div>
     </div>
   )
 }

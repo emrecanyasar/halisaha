@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { Attributes } from '../types'
 import { attrKeysFor, attrLabels } from '../lib/constants'
 import type { Position } from '../types'
-import { attrColor, formatShortDate, ratingColor } from '../lib/utils'
+import { attrColor, fmtMatch, formatShortDate, ratingColor } from '../lib/utils'
 import type { PlayerSummary } from '../lib/stats'
 
 /** Sofascore tarzı beşgen radar grafiği */
@@ -83,7 +83,7 @@ export function FormChart({ form }: { form: PlayerSummary['form'] }) {
               className="absolute -translate-x-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-xs font-bold text-white shadow"
               style={{ left: `${xs[i]}%`, top: y(f.rating), background: ratingColor(f.rating) }}
             >
-              {f.rating.toFixed(1)}
+              {fmtMatch(f.rating)}
             </span>
           ) : (
             <span key={f.match.id} className="absolute -translate-x-1/2 -translate-y-1/2 text-[10px] text-muted" style={{ left: `${xs[i]}%`, top: H / 2 }}>

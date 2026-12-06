@@ -5,7 +5,7 @@ import { formatShortDate } from '../../lib/utils'
 import type { Match } from '../../types'
 import { Avatar, RatingBadge } from '../ui'
 
-/** Gruplarımdaki ratingleri açılmış son maç: skor, maçın oyuncusu, benim ratingim */
+/** Gruplarımdaki ratingleri açılmış son maç (tasarım 6A): dev skor, maçın oyuncusu, benim ratingim */
 export default function LastMatchCard({ match }: { match: Match }) {
   const { data } = useStore()
   const players = usePlayerMap()
@@ -15,39 +15,42 @@ export default function LastMatchCard({ match }: { match: Match }) {
   const mine = data.currentUserId ? matchRatings(match, data.votes).get(data.currentUserId)?.rating : undefined
 
   return (
-    <Link to={`/mac/${match.id}`} className="card block p-4 hover:bg-surface-2/50">
-      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted">
+    <Link to={`/mac/${match.id}`} className="block border border-white/12 p-5 hover:bg-white/3">
+      <div className="flex justify-between text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/55">
         <span>Son maç</span>
-        <span className="normal-case tracking-normal">{formatShortDate(match.date)}</span>
+        <span>{formatShortDate(match.date)}</span>
       </div>
-      <div className="mt-2.5 space-y-1 text-sm">
-        {([['A', s.a, s.b], ['B', s.b, s.a]] as const).map(([side, mine, theirs]) => {
-          const t = side === 'A' ? match.teamA : match.teamB
-          return (
-            <div key={side} className="flex items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-sm border border-black/10" style={{ background: t.color }} />
-              <span className={`flex-1 truncate ${mine >= theirs ? 'font-bold' : 'text-muted'}`}>{t.name}</span>
-              <span className={`tabular-nums ${mine >= theirs ? 'font-extrabold' : 'text-muted'}`}>{mine}</span>
-            </div>
-          )
-        })}
+      <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <Team name={match.teamA.name} color={match.teamA.color} win={s.a >= s.b} />
+        <div className="font-display text-[52px] tabular-nums">
+          {s.a}
+          <span className="text-white/30">–</span>
+          {s.b}
+        </div>
+        <Team name={match.teamB.name} color={match.teamB.color} win={s.b >= s.a} right />
       </div>
       {mvp && mvpPlayer && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-blue-50 px-2.5 py-2">
-          <Avatar player={mvpPlayer} size={26} color="#374df5" />
+        <div className="mt-4 flex items-center gap-2.5 border-t border-white/12 pt-3.5">
+          <Avatar player={mvpPlayer} size={30} color="#374df5" />
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-700">⭐ Maçın oyuncusu</div>
-            <div className="truncate text-xs font-bold">{mvpPlayer.name}</div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand">Maçın oyuncusu</div>
+            <div className="truncate text-[13px] font-bold">{mvpPlayer.name}</div>
           </div>
           <RatingBadge value={mvp.rating} size="sm" />
         </div>
       )}
       {mine != null && (
-        <div className="mt-2 flex items-center justify-between text-xs">
-          <span className="text-muted">Senin ratingin</span>
-          <RatingBadge value={mine} size="sm" />
+        <div className="mt-2.5 flex items-center justify-between text-xs text-muted">
+          Senin ratingin <RatingBadge value={mine} size="sm" />
         </div>
       )}
     </Link>
   )
 }
+
+const Team = ({ name, color, win, right }: { name: string; color: string; win: boolean; right?: boolean }) => (
+  <div className={`min-w-0 ${right ? 'text-right' : ''}`}>
+    <span className="inline-block h-3.5 w-3.5 border border-black/20" style={{ background: color }} />
+    <span className={`mt-2 block truncate text-xs ${win ? 'font-bold' : 'text-muted'}`}>{name}</span>
+  </div>
+)

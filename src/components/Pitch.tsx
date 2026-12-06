@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
 import type { Match, PitchPos, Player, TeamSide } from '../types'
-import { clamp, initials, ratingColor } from '../lib/utils'
+import { clamp, fmtMatch, initials, ratingColor } from '../lib/utils'
 import { dropTargetOf, slotPos } from '../lib/pitch'
+import { cardTier } from './PlayerCard'
 
 interface Props {
   match: Match
@@ -19,6 +20,24 @@ interface Props {
   fit?: boolean
   /** Bırakma sırasında sahayı vurgula */
   highlight?: boolean
+  /** Oyuncuların sahadaki görünümü (varsayılan: daire) */
+  display?: PitchDisplay
+  /** Kart görünümünde oyuncunun genel puanı (0-99) */
+  cardValues?: Map<string, number>
+}
+
+export type PitchDisplay = 'shirt' | 'dot' | 'card' | 'pill'
+
+/** Takım renginde forma, üstünde numara */
+export function Shirt({ color, ink, label, size = 40 }: { color: string; ink: string; label: string | number; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="drop-shadow-[0_2px_3px_rgba(0,0,0,.45)]">
+      <path d="M13 3 L4 8 L7.5 16.5 L12 14.5 L12 37 L28 37 L28 14.5 L32.5 16.5 L36 8 L27 3 C25 6.5 15 6.5 13 3 Z" fill={color} stroke="rgba(0,0,0,.35)" strokeWidth="1" />
+      <text x="20" y="28" textAnchor="middle" fontFamily="Archivo, Inter, sans-serif" fontWeight="900" fontSize="13" fill={ink}>
+        {label}
+      </text>
+    </svg>
+  )
 }
 
 /** Ekran koordinatını saha yüzdesine çevirir */
@@ -45,7 +64,7 @@ interface DragState {
   pos: PitchPos
 }
 
-export default function Pitch({ match, players, ratings, mvpId, editable, onSlotClick, onMove, goalsBy, pitchRef, fit, highlight }: Props) {
+export default function Pitch({ match, players, ratings, mvpId, editable, onSlotClick, onMove, goalsBy, pitchRef, fit, highlight, display = 'dot', cardValues }: Props) {
   const innerRef = useRef<HTMLDivElement>(null)
   const ref = pitchRef ?? innerRef
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -141,14 +160,17 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
               } ${dragging ? 'z-20 scale-110' : 'z-10 transition-[left,top] duration-200'}`}
               style={{ left: `${at.x}%`, top: `${at.y}%` }}
             >
-              <span className="relative">
+              <span className={`relative transition-transform ${isTarget ? 'scale-110' : ''} ${dragging && crossing ? 'opacity-60' : ''}`}>
                 {p ? (
-                  <span
-                    className={`grid size-[clamp(36px,9.5cqw,52px)] place-items-center rounded-full border-2 border-white/90 text-[clamp(13px,3.6cqw,18px)] font-bold shadow-lg transition-transform ${dragging ? 'ring-4 ring-white/40' : ''} ${isTarget ? 'scale-110 ring-4 ring-amber-300' : ''} ${dragging && crossing ? 'opacity-60' : ''}`}
-                    style={{ background: team.color, color: team.color === '#f8fafc' ? '#111' : '#fff' }}
-                  >
-                    {p.number || initials(p.name)}
-                  </span>
+                  <PlayerMark
+                    display={display}
+                    name={p.name}
+                    label={p.number || i + 1}
+                    initials={initials(p.name)}
+                    color={team.color}
+                    card={cardValues?.get(p.id)}
+                    ring={dragging ? 'ring-4 ring-white/40' : isTarget ? 'ring-4 ring-amber-300' : ''}
+                  />
                 ) : (
                   <span className={`grid size-[clamp(36px,9.5cqw,52px)] place-items-center rounded-full border-2 border-dashed text-lg text-white/80 ${isTarget ? 'scale-110 border-amber-300 bg-amber-300/30' : 'border-white/60'} ${editable ? 'bg-black/20 hover:bg-black/40' : 'bg-black/10'}`}>
                     +
@@ -156,7 +178,7 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
                 )}
                 {r != null && (
                   <span className="absolute -right-4 -top-1.5 rounded px-1 text-[10px] font-bold leading-4 text-white shadow" style={{ background: ratingColor(r) }}>
-                    {r.toFixed(1)}
+                    {fmtMatch(r)}
                   </span>
                 )}
                 {mvpId && pid === mvpId && (
@@ -168,9 +190,11 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
                   </span>
                 )}
               </span>
-              <span className="max-w-full truncate rounded bg-black/45 px-1.5 text-[clamp(11px,2.9cqw,14px)] font-semibold leading-[1.4] text-white">
-                {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
-              </span>
+              {!(p && display === 'pill') && (
+                <span className="max-w-full truncate rounded bg-black/55 px-1.5 text-[clamp(11px,2.9cqw,14px)] font-semibold leading-[1.4] text-white">
+                  {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
+                </span>
+              )}
             </div>
           )
         })
@@ -192,6 +216,44 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
       <TeamTag name={match.teamB.name} color={match.teamB.color} pos="top" />
       <TeamTag name={match.teamA.name} color={match.teamA.color} pos="bottom" />
     </div>
+  )
+}
+
+/** Sahadaki oyuncu işareti: forma, daire, mini kart ya da isim etiketi */
+function PlayerMark({ display, name, label, initials: ini, color, card, ring }: { display: PitchDisplay; name: string; label: string | number; initials: string; color: string; card?: number; ring: string }) {
+  const ink = color === '#f8fafc' ? '#111' : '#fff'
+  if (display === 'shirt')
+    return (
+      <span className={`block rounded-full ${ring}`}>
+        <Shirt color={color} ink={ink} label={label} size={48} />
+      </span>
+    )
+  if (display === 'card') {
+    const tier = cardTier(card ?? null)
+    return (
+      <span
+        className={`flex h-[clamp(44px,12cqw,58px)] w-[clamp(34px,9.5cqw,46px)] flex-col items-center justify-center shadow-lg ${ring}`}
+        style={{ background: tier.bg, color: tier.ink, borderTop: `3px solid ${color}` }}
+      >
+        <span className="font-display text-[clamp(13px,3.6cqw,17px)]">{card ?? '–'}</span>
+        <span className="mt-0.5 text-[9px] font-extrabold">{ini}</span>
+      </span>
+    )
+  }
+  if (display === 'pill')
+    return (
+      <span className={`flex items-center gap-1 whitespace-nowrap py-0.5 pl-0.5 pr-2 text-[clamp(11px,3cqw,13px)] font-extrabold shadow-lg ${ring}`} style={{ background: color, color: ink }}>
+        <b className="grid h-5 min-w-5 place-items-center bg-black/25 px-0.5 text-[10px]">{label}</b>
+        {shortName(name)}
+      </span>
+    )
+  return (
+    <span
+      className={`grid size-[clamp(36px,9.5cqw,52px)] place-items-center rounded-full border-2 border-white/90 text-[clamp(13px,3.6cqw,18px)] font-bold shadow-lg ${ring}`}
+      style={{ background: color, color: ink }}
+    >
+      {ini}
+    </span>
   )
 }
 

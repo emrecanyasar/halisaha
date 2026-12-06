@@ -18,7 +18,7 @@ export default function AttrSlider({ label, value, onChange }: { label: string; 
         className="h-5 w-full cursor-pointer"
         style={{ accentColor: set ? '#16a34a' : '#94a3b8' }}
       />
-      <span className={`rounded-md py-0.5 text-center text-xs font-extrabold tabular-nums ${set ? 'bg-green-100 text-green-800' : 'bg-surface-2 text-muted'}`}>
+      <span className={`rounded-md py-0.5 text-center text-xs font-extrabold tabular-nums ${set ? 'bg-brand-soft text-brand' : 'bg-surface-2 text-muted'}`}>
         {set ? value : '–'}
       </span>
     </label>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Player } from '../types'
-import { initials, ratingColor } from '../lib/utils'
+import { fmtMatch, initials, ratingColor } from '../lib/utils'
 
 export function RatingBadge({ value, size = 'md' }: { value: number | null | undefined; size?: 'sm' | 'md' | 'lg' }) {
   const cls = size === 'lg' ? 'h-10 min-w-12 text-lg px-2' : size === 'sm' ? 'h-5 min-w-7 text-[11px] px-1' : 'h-7 min-w-9 text-sm px-1.5'
@@ -12,7 +12,7 @@ export function RatingBadge({ value, size = 'md' }: { value: number | null | und
       className={`${cls} inline-flex items-center justify-center rounded-md font-bold text-white tabular-nums`}
       style={{ background: ratingColor(value) }}
     >
-      {value.toFixed(1)}
+      {fmtMatch(value)}
     </span>
   )
 }

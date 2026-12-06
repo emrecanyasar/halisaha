@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
-import { Avatar, Icon } from '../components/ui'
 import { fmtGeneral, ratingColor } from '../lib/utils'
 import { playerSummary } from '../lib/stats'
 import { adminGroups } from '../lib/groups'
@@ -16,8 +15,9 @@ import QuickLinks from '../components/home/QuickLinks'
 import type { Match, Player } from '../types'
 
 /**
- * Ana sayfa. Giriş yapan üyeye kişisel panel (sıradaki maç, bekleyen işler, kartı, son maç, kısayollar),
- * altında maç akışı. Giriş yapmamış ziyaretçiye koyu tanıtım sayfası (Landing).
+ * Ana sayfa. Giriş yapan üyeye koyu panel: solda fikstür ve sonuçlar, altında sıradaki maç,
+ * bekleyen işler ve kısayollar; sağda kartım, son maç ve sıralama.
+ * Giriş yapmamış ziyaretçiye koyu tanıtım sayfası (Landing).
  */
 export default function MatchesPage() {
   const { data } = useStore()
@@ -28,79 +28,71 @@ export default function MatchesPage() {
   )
 
   if (!me || !panel) return <Landing />
+  // Masaüstü: solda fikstür, sıradaki maç ve kısayollar; sağda kartım, son maç, sıralama.
+  // Telefon (tasarım AS-B): sütunlar açılır (display: contents) ve sıra değişir:
+  // sıradaki maç + işler → kartım → fikstür → son maç → kısayollar → sıralama.
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
-      <div>
-        <Dashboard me={me} panel={panel} />
-        <MatchFeed />
+    <div className="flex flex-col gap-8 px-4 pt-6 lg:flex-row lg:flex-wrap lg:items-start lg:px-0">
+      <div className="contents lg:flex lg:min-w-0 lg:flex-[999_1_560px] lg:flex-col lg:gap-10">
+        <div className="order-3 min-w-0 lg:order-none">
+          <MatchFeed />
+        </div>
+        <div className="order-1 lg:order-none">
+          <Dashboard panel={panel} />
+        </div>
+        <div className="order-5 lg:order-none">
+          <QuickLinks />
+        </div>
       </div>
-      <Sidebar me={me} last={panel.last} />
+      <aside className="contents lg:sticky lg:top-20 lg:flex lg:w-auto lg:flex-[1_1_300px] lg:flex-col lg:gap-8">
+        <div className="order-2 lg:order-none">
+          <MyCardMini player={me} />
+        </div>
+        {panel.last && (
+          <div className="order-4 lg:order-none">
+            <LastMatchCard match={panel.last} />
+          </div>
+        )}
+        <div className="order-6 lg:order-none">
+          <Ranking />
+        </div>
+      </aside>
     </div>
   )
 }
 
 type Panel = { next: Match | null; tasks: ReturnType<typeof pendingTasks>; last: Match | null; groups: ReturnType<typeof realGroups> }
 
-function Dashboard({ me, panel }: { me: Player; panel: Panel }) {
+/** Sıradaki maç ve bekleyen işler yan yana (telefonda alt alta) */
+function Dashboard({ panel }: { panel: Panel }) {
   const { data } = useStore()
-  const { next, tasks, last, groups } = panel
+  const { next, tasks, groups } = panel
   const canCreate = adminGroups(data).some((g) => !g.demo)
-  const firstName = me.name.split(/\s+/)[0] ?? me.name
 
   return (
-    <div className="space-y-3 px-4 pt-4 lg:px-0">
-      <h1 className="text-xl font-extrabold">Merhaba {firstName}</h1>
-
+    <div className="grid items-start gap-6 sm:grid-cols-2">
       {groups.length === 0 ? (
-        <div className="card p-4">
-          <div className="font-bold">Henüz bir grupta değilsin</div>
-          <p className="mt-1 text-sm text-muted">Kendi grubunu kur ya da arkadaşının davet koduyla katıl. Maçların, katılımın ve ratinglerin burada görünür.</p>
-          <Link to="/gruplarim" className="btn-primary mt-3">
-            <Icon name="users" size={18} /> Grup kur / katıl
-          </Link>
+        <div className="border border-white/15 p-5">
+          <div className="font-display text-2xl">HENÜZ BİR GRUPTA DEĞİLSİN</div>
+          <p className="mt-3 text-sm text-muted">Kendi grubunu kur ya da arkadaşının davet koduyla katıl. Maçların, katılımın ve ratinglerin burada görünür.</p>
+          <Link to="/gruplarim" className="btn-hero mt-4 bg-brand text-black hover:brightness-110">Grup kur / katıl</Link>
         </div>
       ) : next ? (
         <NextMatchCard match={next} groupName={groups.length > 1 ? groups.find((g) => g.id === next.groupId)?.name : undefined} />
       ) : (
-        <div className="card flex items-center gap-3 p-4">
-          <Icon name="clock" className="text-muted" />
-          <div className="flex-1 text-sm">
-            <div className="font-semibold">Planlanmış maçın yok</div>
-            <div className="text-xs text-muted">{canCreate ? 'Gün ve saati belirleyip üyeleri çağır.' : 'Yönetici maç oluşturunca burada görünecek.'}</div>
-          </div>
-          {canCreate && (
-            <Link to="/mac/yeni" className="btn-primary py-2">
-              <Icon name="plus" size={16} /> Maç
-            </Link>
-          )}
+        <div className="border border-white/15 p-5">
+          <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted">Sıradaki maç</div>
+          <div className="mt-2 font-display text-2xl">PLANLANMIŞ MAÇIN YOK</div>
+          <p className="mt-2 text-xs text-muted">{canCreate ? 'Gün ve saati belirleyip üyeleri çağır.' : 'Yönetici maç oluşturunca burada görünecek.'}</p>
+          {canCreate && <Link to="/mac/yeni" className="btn-hero mt-4 bg-brand text-black hover:brightness-110">+ Maç oluştur</Link>}
         </div>
       )}
-
       <PendingTasks tasks={tasks} />
-
-      {/* Telefonda kartım ve son maç burada; masaüstünde sağ sütunda */}
-      <div className={`grid gap-3 lg:hidden ${last ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        <MyCardMini player={me} />
-        {last && <LastMatchCard match={last} />}
-      </div>
-
-      <QuickLinks />
     </div>
   )
 }
 
-/** Masaüstünde sağ sütun: kartım, son maç, gruplarımdaki sıralama */
-function Sidebar({ me, last }: { me: Player; last: Match | null }) {
-  return (
-    <aside className="sticky top-20 hidden space-y-4 pt-4 lg:block">
-      <MyCardMini player={me} />
-      {last && <LastMatchCard match={last} />}
-      <Ranking />
-    </aside>
-  )
-}
-
-/** Gruplarımdaki en yüksek genel ratingler */
+/** Gruplarımdaki en yüksek genel ratingler (tasarım 9C): rating çubuklu tablo */
 function Ranking() {
   const { data } = useStore()
   const top = useMemo(() => {
@@ -114,21 +106,32 @@ function Ranking() {
   }, [data])
   if (top.length === 0) return null
   return (
-    <div className="card overflow-hidden">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="font-bold">En yüksek ratingler</h2>
-        <span className="text-[11px] text-muted">gruplarım</span>
+    <div className="border border-line bg-surface">
+      <div className="flex justify-between border-b border-line px-4 py-3.5 text-[11px] font-extrabold tracking-[0.16em]">
+        <h2>EN YÜKSEK RATİNGLER</h2>
+        <span className="text-muted">GRUPLARIM</span>
       </div>
-            <div className="divide-y divide-line">
-        {top.map((x, i) => (
-          <Link key={x.player.id} to={`/oyuncu/${x.player.id}`} className={`flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2 ${x.player.id === data.currentUserId ? 'bg-brand-soft' : ''}`}>
-            <span className="w-4 text-xs font-semibold text-muted">{i + 1}</span>
-            <Avatar player={x.player} size={30} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{x.player.name}</span>
-            <span className="text-sm font-extrabold tabular-nums" style={{ color: ratingColor(x.general) }}>{fmtGeneral(x.general)}</span>
-          </Link>
-        ))}
-      </div>
+      {top.map((x, i) => (
+        <RankRow key={x.player.id} rank={i + 1} player={x.player} general={x.general} mine={x.player.id === data.currentUserId} last={i === top.length - 1} />
+      ))}
     </div>
+  )
+}
+
+function RankRow({ rank, player, general, mine, last }: { rank: number; player: Player; general: number; mine: boolean; last: boolean }) {
+  const color = ratingColor(general)
+  return (
+    <Link to={`/oyuncu/${player.id}`} className={`block px-4 py-2.5 hover:bg-white/3 ${last ? '' : 'border-b border-line'} ${mine ? 'bg-brand-soft' : ''}`}>
+      <div className="flex justify-between gap-3 text-[13px] font-bold">
+        <span className="truncate">
+          {rank} · {player.name}
+          {mine && ' (sen)'}
+        </span>
+        <span className="tabular-nums" style={{ color }}>{fmtGeneral(general)}</span>
+      </div>
+      <div className="mt-1.5 h-1 bg-surface-2">
+        <div className="h-1" style={{ width: `${Math.min(100, general * 10)}%`, background: color }} />
+      </div>
+    </Link>
   )
 }

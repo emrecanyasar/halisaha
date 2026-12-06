@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from 'react'
 import type { Match, PitchPos, Player, TeamSide } from '../types'
-import { clamp, formatDayHeader, initials, ratingColor } from '../lib/utils'
+import { clamp, fmtGeneral, fmtMatch, formatDayHeader, initials, ratingColor } from '../lib/utils'
 import { dropTargetOf, slotPos } from '../lib/pitch'
-import { isCutout } from './PlayerCard'
+import { cardTier, isCutout } from './PlayerCard'
 
 /**
  * Stadyum gecesi sahası: yandan, orta açıdan perspektif; A takımı solda, B sağda.
@@ -39,7 +39,13 @@ interface Props {
   assistsBy?: Map<string, number>
   /** Sahanın altında, iki takımın gol-asist listesinin ortasında gösterilecek düğmeler */
   footer?: ReactNode
+  /** Oyuncu figürü: fotoğraf (varsayılan) ya da kart seviyesi renginde mini kart */
+  figure?: StadiumFigure
+  /** Kart görünümünde oyuncunun genel puanı (0-99) */
+  cardValues?: Map<string, number>
 }
+
+export type StadiumFigure = 'photo' | 'card'
 
 /** Ekran noktasını (perspektifli) saha düzleminde dikey saha yüzdesine çevirir */
 export const toStadiumPercent = (plane: HTMLElement, clientX: number, clientY: number): PitchPos => {
@@ -111,6 +117,21 @@ interface DragState {
   pos: PitchPos
   /** Tutulan nokta ile oyuncunun ayak noktası arasındaki fark: sürüklerken forma parmağın altında kalır */
   offset: PitchPos
+}
+
+/** Kart görünümü: kart seviyesi renginde zemin, solda üstte genel puan, fotoğraf ya da numara, altta takım rengi */
+function MiniCard({ color, ovr, photo, label }: { color: string; ovr?: number; photo?: string; label: string | number }) {
+  const tier = cardTier(ovr ?? null)
+  return (
+    <span className="absolute bottom-0 left-1/2 h-[58px] w-11 -translate-x-1/2 overflow-hidden shadow-[0_6px_10px_rgba(0,0,0,.5)]" style={{ background: tier.bg, color: tier.ink, borderBottom: `3px solid ${color}` }}>
+      <span className="absolute left-1 top-0.5 font-display text-[12px]">{ovr ?? '–'}</span>
+      {photo ? (
+        <img src={photo} alt="" draggable={false} className={`pointer-events-none absolute bottom-0 left-1/2 h-[44px] w-[40px] max-w-none -translate-x-1/2 object-bottom ${isCutout(photo) ? 'object-contain' : 'object-cover'}`} style={isCutout(photo) ? undefined : { objectPosition: '50% 28%' }} />
+      ) : (
+        <b className="absolute inset-x-0 bottom-2 text-center text-[17px]" style={{ fontFamily: '"Oswald", "Arial Narrow", sans-serif' }}>{label}</b>
+      )}
+    </span>
+  )
 }
 
 function Jersey({ fill, light }: { fill: string; light: boolean }) {
@@ -201,7 +222,7 @@ function Cleat() {
   )
 }
 
-export default function StadiumPitch({ match, players, editable, onSlotClick, onMove, pitchRef, highlight, generals, ratings, mvpId, goalsBy, assistsBy, footer }: Props) {
+export default function StadiumPitch({ match, players, editable, onSlotClick, onMove, pitchRef, highlight, generals, ratings, mvpId, goalsBy, assistsBy, footer, figure = 'photo', cardValues }: Props) {
   const innerRef = useRef<HTMLDivElement>(null)
   const plane = pitchRef ?? innerRef
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -258,7 +279,9 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
   const avgOf = (side: TeamSide) => {
     const ids = (side === 'A' ? match.teamA : match.teamB).slots.filter((s): s is string => !!s)
     const vals = ids.map((id) => (finished ? ratings?.get(id)?.rating : generals?.get(id))).filter((v): v is number => v != null)
-    return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : null
+    if (!vals.length) return null
+    const m = vals.reduce((a, b) => a + b, 0) / vals.length
+    return finished ? fmtMatch(m) : fmtGeneral(m)
   }
 
   const onDown = (e: RPointerEvent, side: TeamSide, index: number, current: PitchPos, filled: boolean) => {
@@ -290,18 +313,20 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
     update(null)
   }
 
-  const TeamName = ({ side, right }: { side: TeamSide; right?: boolean }) => {
+  /** TV yayın bandındaki takım bloğu: takım renginde zemin, ad ve ortalama puan */
+  const TeamBlock = ({ side, right }: { side: TeamSide; right?: boolean }) => {
     const team = side === 'A' ? match.teamA : match.teamB
     const avg = avgOf(side)
-    const sw = <i className="inline-block h-3.5 w-3.5 rounded-[3px] border border-white/35" style={{ background: team.color }} />
+    const light = team.color === '#f8fafc' || team.color === '#ffffff'
+    const name = vert ? team.name.slice(0, 3).toLocaleUpperCase('tr') : team.name.toLocaleUpperCase('tr')
     const av = avg && (
-      <span className="rounded-full bg-white/15 px-1.5 font-sans text-[11px] font-extrabold tracking-normal" title={finished ? 'Ortalama maç puanı' : 'Ortalama genel rating'}>
+      <small className="font-sans text-[11px] font-extrabold tracking-normal opacity-80" title={finished ? 'Ortalama maç puanı' : 'Ortalama genel rating'}>
         {avg}
-      </span>
+      </small>
     )
     return (
-      <span className={`flex items-center font-bold uppercase tracking-wide ${vert ? 'gap-1 text-[13px]' : 'gap-2 text-[17px]'}`}>
-        {right ? <>{av}{team.name}{sw}</> : <>{sw}{team.name}{av}</>}
+      <span className={`flex items-center tracking-[.06em] ${vert ? 'gap-1.5 px-2.5 text-[15px]' : 'gap-2 px-4 text-[20px]'}`} style={{ background: team.color, color: light ? '#111' : '#fff' }}>
+        {right ? <>{av}{name}</> : <>{name}{av}</>}
       </span>
     )
   }
@@ -326,21 +351,20 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
         <span className="pointer-events-none absolute -top-12 left-[7%] h-52 w-52" style={{ background: 'radial-gradient(circle, rgba(255,255,240,.55), transparent 65%)' }} />
         <span className="pointer-events-none absolute -top-12 right-[7%] h-52 w-52" style={{ background: 'radial-gradient(circle, rgba(255,255,240,.55), transparent 65%)' }} />
 
-        {/* ışıklı tabela */}
-        <div className={`relative z-10 mx-auto flex w-max items-center rounded-xl border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,.5)] ${vert ? 'mt-2.5 max-w-[96%] gap-2.5 px-2.5 py-1.5' : 'mt-3.5 gap-5 px-4 py-2'}`} style={{ background: 'linear-gradient(180deg, #0b1220, #050a14)', fontFamily: '"Oswald", "Arial Narrow", "Roboto Condensed", "Inter", system-ui, sans-serif' }}>
-          <TeamName side="A" />
-          <div className={`text-center ${vert ? 'min-w-20' : 'min-w-32'}`}>
-            {finished ? (
-              <div className="text-[32px] leading-none text-amber-200 [text-shadow:0_0_12px_rgba(253,230,138,.5)]">{scoreA} – {scoreB}</div>
-            ) : (
-              <div className="text-[22px] leading-none text-emerald-200 [text-shadow:0_0_10px_rgba(167,243,208,.45)]">{match.time}</div>
-            )}
-            <small className={`mt-1 block font-sans uppercase tracking-[.12em] text-white/65 ${vert ? 'text-[8px]' : 'text-[10px]'}`}>
-              {finished ? `Maç sonu · ${formatDayHeader(match.date)}` : `${formatDayHeader(match.date)} · ${match.playersPerSide}v${match.playersPerSide}`}
-            </small>
-            {!finished && match.venue && <small className={`block font-sans uppercase tracking-[.12em] text-white/65 ${vert ? 'text-[8px]' : 'text-[10px]'}`}>{match.venue}</small>}
+        {/* TV yayın bandı skorbord */}
+        <div className={`relative z-10 mx-auto w-max max-w-[96%] ${vert ? 'mt-2.5' : 'mt-3.5'}`}>
+          <div className="flex items-stretch shadow-[0_10px_30px_rgba(0,0,0,.5)]" style={{ fontFamily: '"Oswald", "Arial Narrow", "Roboto Condensed", "Inter", system-ui, sans-serif' }}>
+            <TeamBlock side="A" />
+            <span className={`grid place-items-center bg-black leading-none text-white ${vert ? 'px-3 py-1.5 text-[20px]' : 'px-4 py-2 text-[24px]'}`}>
+              {finished ? `${scoreA} – ${scoreB}` : match.time}
+            </span>
+            <TeamBlock side="B" right />
           </div>
-          <TeamName side="B" right />
+          <div className={`mt-1 text-center font-sans font-bold uppercase tracking-[.14em] text-white/70 ${vert ? 'text-[8px]' : 'text-[10px]'}`}>
+            {finished
+              ? `Maç sonu · ${formatDayHeader(match.date)}`
+              : [formatDayHeader(match.date), match.venue, `${match.playersPerSide}v${match.playersPerSide}`].filter(Boolean).join(' · ')}
+          </div>
         </div>
 
         {/* saha */}
@@ -391,7 +415,9 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                           className={`relative grid h-[45px] w-12 place-items-center transition-transform ${dragging ? 'scale-110' : ''} ${isTarget ? 'scale-110' : ''} ${dragging && crossing ? 'opacity-60' : ''}`}
                           style={{ color: light ? '#0f172a' : '#fff' }}
                         >
-                          {p.photoUrl && isCutout(p.photoUrl) ? (
+                          {figure === 'card' ? (
+                            <MiniCard color={team.color} ovr={cardValues?.get(p.id)} photo={p.photoUrl} label={p.number || initials(p.name)} />
+                          ) : p.photoUrl && isCutout(p.photoUrl) ? (
                             // Arka plansız kart fotoğrafı: sadece kişi, altta takım renginde ince çizgi
                             <>
                               <img src={p.photoUrl} alt="" draggable={false} className="pointer-events-none absolute bottom-0 left-1/2 h-[58px] w-[54px] max-w-none -translate-x-1/2 object-contain object-bottom drop-shadow-[0_6px_6px_rgba(0,0,0,.5)]" />
@@ -406,11 +432,6 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                             </>
                           )}
                           {isTarget && <span className="absolute -inset-1 rounded-full ring-4 ring-amber-300" />}
-                          {(gen ?? r) != null && (
-                            <span className="absolute -right-2.5 bottom-0.5 rounded px-1 text-[9px] font-black leading-[1.35] text-white" style={{ background: ratingColor((gen ?? r)!) }}>
-                              {(gen ?? r)!.toFixed(1)}
-                            </span>
-                          )}
                           {mvpId && pid === mvpId && (
                             <span className="absolute -right-2 -top-2.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-amber-500 text-[10px] shadow-[0_0_10px_rgba(245,158,11,.8)]" title="Maçın oyuncusu">★</span>
                           )}
@@ -418,16 +439,24 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                       ) : (
                         <span className={`grid h-10 w-10 place-items-center rounded-full border-2 border-dashed text-lg ${isTarget ? 'border-amber-300 bg-amber-300/30' : 'border-white/60 bg-black/25'}`}>+</span>
                       )}
-                      <span className={`mt-0.5 whitespace-nowrap bg-white px-1.5 py-px text-[10px] font-extrabold text-slate-900 shadow ${g > 0 || a > 0 ? 'rounded-t-[5px]' : 'rounded-[5px]'}`}>
-                        {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
-                      </span>
-                      {(g > 0 || a > 0) && (
-                        // İsim çipine yapışık koyu şerit: gol (top) ve asist (krampon)
-                        <span className="flex gap-1.5 whitespace-nowrap rounded-b-[5px] bg-slate-900 px-[5px] text-[9.5px] font-black leading-[1.5] text-white shadow">
-                          {g > 0 && <span className="inline-flex items-center gap-0.5"><Ball />{g > 1 && g}</span>}
-                          {a > 0 && <span className="inline-flex items-center gap-0.5"><Cleat />{a > 1 && a}</span>}
+                      {/* Koyu isim çipi, gol/asist içinde, puan kutusu yapışık */}
+                      <span className="mt-0.5 flex whitespace-nowrap text-[10px] font-extrabold shadow">
+                        <span className="bg-black/80 px-1.5 py-px text-white">
+                          {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
+                          {(g > 0 || a > 0) && (
+                            <span className="ml-1 text-amber-200">
+                              {g > 0 && `${g}G`}
+                              {g > 0 && a > 0 && ' '}
+                              {a > 0 && `${a}A`}
+                            </span>
+                          )}
                         </span>
-                      )}
+                        {(gen ?? r) != null && (
+                          <span className="px-1 py-px font-black text-white" style={{ background: ratingColor((gen ?? r)!) }}>
+                            {gen != null ? fmtGeneral(gen) : fmtMatch(r!)}
+                          </span>
+                        )}
+                      </span>
                     </div>
                   </div>
                 )

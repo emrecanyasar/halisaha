@@ -13,9 +13,9 @@ export default function JoinRequests({ group }: { group: Group }) {
   // Gruptaki hesapsız üyeler (birleştirme adayları)
   const guests = data.players.filter((p) => group.memberIds.includes(p.id) && !data.accounts.some((a) => a.playerId === p.id))
   return (
-    <div className="card mt-3 space-y-3 border-amber-300 p-4">
+    <div className="card mt-3 space-y-3 border-amber-500/60 p-4">
       <div className="flex items-center gap-2 font-bold">
-        <Icon name="users" size={18} className="text-amber-600" /> Katılma istekleri ({requests.length})
+        <Icon name="users" size={18} className="text-amber-500" /> Katılma istekleri ({requests.length})
       </div>
       <div className="space-y-3">
         {requests.map((r) => (
@@ -53,7 +53,7 @@ function RequestRow({ req, group, guests }: { req: JoinRequest; group: Group; gu
         </div>
       </Link>
       {suggested && (
-        <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+        <p className="rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-400">
           “Gruptaki <b>{guests.find((g) => g.id === suggested)?.name}</b> kaydı benim” diyor.
         </p>
       )}
@@ -75,7 +75,7 @@ function RequestRow({ req, group, guests }: { req: JoinRequest; group: Group; gu
           “{target.name}” kaydı ile bu kullanıcı tek oyuncu olur. İki taraftaki maçlar, oylar ve diğer grup üyelikleri silinmez, hepsi birleşir ve kartı birlikte etkiler. Ad, numara ve mevki kullanıcının kendi profilinden alınır. Bu işlem geri alınamaz.
         </p>
       )}
-      {error && <p className="text-xs font-medium text-red-600">{error}</p>}
+      {error && <p className="text-xs font-medium text-red-500">{error}</p>}
       <div className="flex gap-2">
         <button className="btn-ghost flex-1 py-2 text-sm" disabled={busy} onClick={() => store.rejectJoinRequest(group.id, req.playerId)}>
           Reddet

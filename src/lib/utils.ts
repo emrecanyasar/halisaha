@@ -74,7 +74,14 @@ export const ratingColor = (r: number) => {
 export const attrColor = (v: number) => ratingColor(v / 10)
 
 /** Genel rating gösterimi: 7.24 → "7.2" */
-export const fmtGeneral = (r: number) => r.toFixed(1)
+/** Genel güç (kimlik puanı): içeride 0-10, ekranda 100 üzerinden tam sayı ("74") */
+export const fmtGeneral = (r: number) => String(Math.round(r * 10))
+
+/** Genel güç değişimi, 100 üzerinden tek ondalıkla ("+0.8") */
+export const fmtGeneralDelta = (d: number) => (Math.abs(d) < 0.005 ? '0' : `${d > 0 ? '+' : '−'}${Math.abs(d * 10).toFixed(1)}`)
+
+/** Maç puanı (maçta alınan rating): 10 üzerinden iki ondalıkla ("7.43") */
+export const fmtMatch = (r: number) => r.toFixed(2)
 
 /** Basit deterministik rastgele sayı üreteci (örnek veri için) */
 export const seededRandom = (seed: number) => {

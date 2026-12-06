@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { GENERAL_START, GENERAL_WEIGHT } from '../lib/rating'
 import type { GeneralStep } from '../lib/stats'
-import { fmtGeneral, formatShortDate, ratingColor } from '../lib/utils'
+import { fmtGeneral, fmtGeneralDelta, fmtMatch, formatShortDate, ratingColor } from '../lib/utils'
 
-const signed = (d: number) => (d >= 0.005 ? `+${d.toFixed(2)}` : d <= -0.005 ? `−${Math.abs(d).toFixed(2)}` : '0')
+const signed = fmtGeneralDelta
 const tone = (d: number) => (d >= 0.005 ? 'text-green-700' : d <= -0.005 ? 'text-red-700' : 'text-muted')
 
 /** Genel rating gelişimi: başlangıç, her maçtan sonraki değişim */
@@ -51,11 +51,11 @@ export default function RatingHistoryCard({ steps, current, self }: { steps: Gen
                     </Link>
                   </td>
                   <td className="px-2 py-2 text-center">
-                    <span className="rounded-md px-1.5 py-0.5 text-xs font-bold text-white" style={{ background: ratingColor(s.matchRating) }}>{s.matchRating.toFixed(1)}</span>
+                    <span className="rounded-md px-1.5 py-0.5 text-xs font-bold text-white" style={{ background: ratingColor(s.matchRating) }}>{fmtMatch(s.matchRating)}</span>
                   </td>
-                  <td className="px-2 py-2 text-center text-muted">{s.before.toFixed(2)}</td>
+                  <td className="px-2 py-2 text-center text-muted">{(s.before * 10).toFixed(1)}</td>
                   <td className="py-2 pl-2 text-right">
-                    <b>{s.after.toFixed(2)}</b> <span className={`text-xs font-semibold ${tone(s.after - s.before)}`}>{signed(s.after - s.before)}</span>
+                    <b>{(s.after * 10).toFixed(1)}</b> <span className={`text-xs font-semibold ${tone(s.after - s.before)}`}>{signed(s.after - s.before)}</span>
                   </td>
                 </tr>
               ))}

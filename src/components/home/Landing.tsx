@@ -8,7 +8,7 @@ import { Icon } from '../ui'
  * Üç ana iş öne çıkar: grubunu kur, kayıtsız kadro kur, rakip bul. Altında açık maçlar.
  */
 
-const PHOTO = `${import.meta.env.BASE_URL}hero-web.jpg`
+export const PHOTO = `${import.meta.env.BASE_URL}hero-web.jpg`
 const wrap = 'mx-auto w-full max-w-6xl px-5 lg:px-6'
 
 /** Yeşil noktalı küçük bölüm etiketi */
@@ -144,7 +144,7 @@ export default function Landing() {
 }
 
 /** Kadro kartı için fotoğraf yerine çizilmiş saha: şeritli çim, çizgiler */
-const PITCH: CSSProperties = {
+export const PITCH: CSSProperties = {
   backgroundImage: [
     'linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.6))',
     'radial-gradient(circle at 50% 50%, transparent 0 46px, rgba(255,255,255,.55) 46px 48px, transparent 48px)',
@@ -154,7 +154,7 @@ const PITCH: CSSProperties = {
 }
 
 /** Kadro kartının üstündeki oyuncu noktaları (iki takım, 5'er kişi) */
-const DOTS: [number, number, string][] = [
+export const DOTS: [number, number, string][] = [
   [14, 50, '#ef4444'], [30, 26, '#ef4444'], [30, 74, '#ef4444'], [42, 40, '#ef4444'], [42, 60, '#ef4444'],
   [86, 50, '#f8fafc'], [70, 26, '#f8fafc'], [70, 74, '#f8fafc'], [58, 40, '#f8fafc'], [58, 60, '#f8fafc'],
 ]
