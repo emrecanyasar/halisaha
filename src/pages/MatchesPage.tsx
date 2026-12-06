@@ -12,6 +12,7 @@ import PendingTasks from '../components/home/PendingTasks'
 import MyCardMini from '../components/home/MyCardMini'
 import LastMatchCard from '../components/home/LastMatchCard'
 import QuickLinks from '../components/home/QuickLinks'
+import MobileHome from '../components/home/MobileHome'
 import type { Match, Player } from '../types'
 
 /**
@@ -28,11 +29,15 @@ export default function MatchesPage() {
   )
 
   if (!me || !panel) return <Landing />
+  // Telefon: MobileHome (tasarım U1 · S3 · P2 · F2 · İ1).
   // Masaüstü: solda fikstür, sıradaki maç ve kısayollar; sağda kartım, son maç, sıralama.
-  // Telefon (tasarım AS-B): sütunlar açılır (display: contents) ve sıra değişir:
-  // sıradaki maç + işler → kartım → fikstür → son maç → kısayollar → sıralama.
   return (
-    <div className="flex flex-col gap-8 px-4 pt-6 lg:flex-row lg:flex-wrap lg:items-start lg:px-0">
+    <>
+    {/* Telefon: sade panel (sıradaki maç, son maç performansı, fikstür) */}
+    <div className="lg:hidden">
+      <MobileHome me={me} />
+    </div>
+    <div className="hidden gap-8 pt-6 lg:flex lg:flex-row lg:flex-wrap lg:items-start">
       <div className="contents lg:flex lg:min-w-0 lg:flex-[999_1_560px] lg:flex-col lg:gap-10">
         <div className="order-3 min-w-0 lg:order-none">
           <MatchFeed />
@@ -58,6 +63,7 @@ export default function MatchesPage() {
         </div>
       </aside>
     </div>
+    </>
   )
 }
 
