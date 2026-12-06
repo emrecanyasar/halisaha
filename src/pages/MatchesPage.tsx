@@ -1,207 +1,134 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
-import MatchRow from '../components/MatchRow'
-import { Avatar, EmptyState, Icon, RatingBadge, Tabs } from '../components/ui'
-import { fmtGeneral, formatDayHeader, ratingColor } from '../lib/utils'
-import { isRevealed, matchMvp, participants, playerSummary, votingProgress } from '../lib/stats'
-import { adminGroups, isMember, visibleGroups } from '../lib/groups'
-import type { Match } from '../types'
+import { Avatar, Icon } from '../components/ui'
+import { fmtGeneral, ratingColor } from '../lib/utils'
+import { playerSummary } from '../lib/stats'
+import { adminGroups } from '../lib/groups'
+import { lastRevealedMatch, nextMatch, pendingTasks, realGroups } from '../lib/home'
+import Landing from '../components/home/Landing'
+import MatchFeed from '../components/home/MatchFeed'
+import NextMatchCard from '../components/home/NextMatchCard'
+import PendingTasks from '../components/home/PendingTasks'
+import MyCardMini from '../components/home/MyCardMini'
+import LastMatchCard from '../components/home/LastMatchCard'
+import QuickLinks from '../components/home/QuickLinks'
+import type { Match, Player } from '../types'
 
-type Tab = 'upcoming' | 'finished'
-
-const ALL = '__all__'
-const MINE = '__mine__'
-
-/** Maç akışı: herkese açık grupların ve üye olunan grupların maçları */
+/**
+ * Ana sayfa. Giriş yapan üyeye kişisel panel (sıradaki maç, bekleyen işler, kartı, son maç, kısayollar),
+ * altında maç akışı. Giriş yapmamış ziyaretçiye koyu tanıtım sayfası (Landing).
+ */
 export default function MatchesPage() {
   const { data } = useStore()
-  const [tab, setTab] = useState<Tab>('upcoming')
-  const [filter, setFilter] = useState<string>(ALL)
-  const loggedIn = !!data.currentUserId && data.players.some((p) => p.id === data.currentUserId)
-  const canCreate = adminGroups(data).length > 0
+  const me = data.players.find((p) => p.id === data.currentUserId)
+  const panel = useMemo(
+    () => (me ? { next: nextMatch(data), tasks: pendingTasks(data), last: lastRevealedMatch(data), groups: realGroups(data) } : null),
+    [data, me],
+  )
 
-  const { upcoming, finished, pendingVotes, chips, groupName } = useMemo(() => {
-    const groups = visibleGroups(data)
-    const byId = new Map(groups.map((g) => [g.id, g]))
-    const mine = groups.filter((g) => isMember(g, data.currentUserId))
-    const chips = [
-      { id: ALL, name: 'Tüm gruplar' },
-      ...(mine.length ? [{ id: MINE, name: 'Gruplarım' }] : []),
-      ...[...groups].sort((a, b) => Number(isMember(b, data.currentUserId)) - Number(isMember(a, data.currentUserId)) || a.name.localeCompare(b.name, 'tr')).map((g) => ({ id: g.id, name: g.name })),
-    ]
-    const show = (m: Match) =>
-      byId.has(m.groupId) && (filter === ALL || (filter === MINE ? mine.some((g) => g.id === m.groupId) : m.groupId === filter))
-    const visible = data.matches.filter(show)
-    const key = (m: Match) => m.date + m.time
-    const upcoming = visible.filter((m) => m.status === 'planned').sort((a, b) => (key(a) < key(b) ? -1 : 1))
-    const finished = visible.filter((m) => m.status === 'finished').sort((a, b) => (key(a) < key(b) ? 1 : -1))
-    const me = data.currentUserId
-    const pendingVotes = me
-      ? data.matches.filter(
-          (m) => m.status === 'finished' && !isRevealed(m, data.votes) && participants(m).includes(me) && !votingProgress(m, data.votes, me).iVoted,
-        )
-      : []
-    return { upcoming, finished, pendingVotes, chips, groupName: (id: string) => byId.get(id)?.name }
-  }, [data, filter])
-
-  const list = tab === 'upcoming' ? upcoming : finished
-  const groups = useMemo(() => {
-    const g = new Map<string, Match[]>()
-    for (const m of list) g.set(m.date, [...(g.get(m.date) ?? []), m])
-    return [...g.entries()]
-  }, [list])
-
+  if (!me || !panel) return <Landing />
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
-    <div>
-      {pendingVotes.length > 0 && (
-        <div className="px-4 pt-4">
-          {pendingVotes.map((m) => (
-            <Link key={m.id} to={`/mac/${m.id}/oy`} className="mb-2 flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
-              <Icon name="vote" className="text-amber-600" />
-              <div className="flex-1 text-sm">
-                <div className="font-semibold text-amber-800">Oyunu bekleyen bir maç var</div>
-                <div className="text-xs text-amber-700/80">
-                  {m.teamA.name} – {m.teamB.name} · {formatDayHeader(m.date)}
-                </div>
-              </div>
-              <span className="text-sm font-semibold text-amber-800">Oy ver →</span>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between px-4 pt-4">
-        <h1 className="text-2xl font-extrabold">Maçlar</h1>
-        {canCreate && (
-          <Link to="/mac/yeni" className="btn-primary">
-            <Icon name="plus" size={18} /> Maç oluştur
-          </Link>
-        )}
+      <div>
+        <Dashboard me={me} panel={panel} />
+        <MatchFeed />
       </div>
-
-      {/* Grup filtresi */}
-      <div className="mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        {chips.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setFilter(c.id)}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-              filter === c.id ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-muted hover:text-ink'
-            }`}
-          >
-            {c.name}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-2">
-        <Tabs<Tab>
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'upcoming', label: 'Yaklaşan', badge: <Count n={upcoming.length} /> },
-            { id: 'finished', label: 'Biten', badge: <Count n={finished.length} /> },
-          ]}
-        />
-      </div>
-
-      <div className="space-y-4 p-4">
-        {groups.length === 0 && (
-          <EmptyState
-            title={tab === 'upcoming' ? 'Planlanmış maç yok' : 'Henüz biten maç yok'}
-            text={
-              tab === 'upcoming'
-                ? canCreate
-                  ? 'Gün ve saati belirleyip kadroyu kur.'
-                  : loggedIn
-                    ? 'Bir gruba katıl ya da kendi grubunu kur.'
-                    : undefined
-                : undefined
-            }
-            action={
-              tab === 'upcoming' &&
-              (canCreate ? (
-                <Link to="/mac/yeni" className="btn-primary">Maç oluştur</Link>
-              ) : loggedIn ? (
-                <Link to="/gruplarim" className="btn-primary">Gruplarım</Link>
-              ) : null)
-            }
-          />
-        )}
-        {groups.map(([date, ms]) => (
-          <section key={date} className="card overflow-hidden">
-            <div className="border-b border-line bg-surface-2/60 px-4 py-2 text-xs font-semibold capitalize text-muted">{formatDayHeader(date)}</div>
-            <div className="divide-y divide-line">
-              {ms.map((m) => (
-                <MatchRow key={m.id} match={m} votes={data.votes} currentUserId={data.currentUserId} group={groupName(m.groupId)} />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-    </div>
-    <Highlights />
+      <Sidebar me={me} last={panel.last} />
     </div>
   )
 }
 
-const Count = ({ n }: { n: number }) => <span className="rounded-full bg-surface-2 px-1.5 text-[11px] text-muted">{n}</span>
+type Panel = { next: Match | null; tasks: ReturnType<typeof pendingTasks>; last: Match | null; groups: ReturnType<typeof realGroups> }
 
-/** Masaüstünde sağ sütun: öne çıkan oyuncular ve son maçın oyuncusu */
-function Highlights() {
+function Dashboard({ me, panel }: { me: Player; panel: Panel }) {
   const { data } = useStore()
-  const top = useMemo(
-    () =>
-      data.players
-        .map((p) => playerSummary(data, p))
-        .filter((x) => x.generalMatches > 0)
-        .sort((a, b) => b.general - a.general)
-        .slice(0, 5),
-    [data],
-  )
-  const lastRevealed = useMemo(
-    () =>
-      data.matches
-        .filter((m) => isRevealed(m, data.votes))
-        .sort((a, b) => (a.date + a.time < b.date + b.time ? 1 : -1))[0],
-    [data],
-  )
-  const mvp = lastRevealed ? matchMvp(lastRevealed, data.votes) : null
-  const mvpPlayer = mvp ? data.players.find((p) => p.id === mvp.playerId) : undefined
+  const { next, tasks, last, groups } = panel
+  const canCreate = adminGroups(data).some((g) => !g.demo)
+  const firstName = me.name.split(/\s+/)[0] ?? me.name
+
   return (
-    <aside className="sticky top-16 hidden space-y-4 pt-4 lg:block">
-      {mvp && mvpPlayer && lastRevealed && (
-        <Link to={`/mac/${lastRevealed.id}`} className="card block p-4" style={{ background: 'linear-gradient(135deg, rgba(55,77,245,.10), #ffffff 70%)' }}>
-          <div className="text-xs font-semibold uppercase tracking-wider text-blue-700">⭐ Son maçın oyuncusu</div>
-          <div className="mt-3 flex items-center gap-3">
-            <Avatar player={mvpPlayer} size={44} color="#374df5" />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-bold">{mvpPlayer.name}</div>
-              <div className="text-xs text-muted">{lastRevealed.teamA.name} – {lastRevealed.teamB.name}</div>
-            </div>
-            <RatingBadge value={mvp.rating} size="lg" />
+    <div className="space-y-3 px-4 pt-4 lg:px-0">
+      <h1 className="text-xl font-extrabold">Merhaba {firstName}</h1>
+
+      {groups.length === 0 ? (
+        <div className="card p-4">
+          <div className="font-bold">Henüz bir grupta değilsin</div>
+          <p className="mt-1 text-sm text-muted">Kendi grubunu kur ya da arkadaşının davet koduyla katıl. Maçların, katılımın ve ratinglerin burada görünür.</p>
+          <Link to="/gruplarim" className="btn-primary mt-3">
+            <Icon name="users" size={18} /> Grup kur / katıl
+          </Link>
+        </div>
+      ) : next ? (
+        <NextMatchCard match={next} groupName={groups.length > 1 ? groups.find((g) => g.id === next.groupId)?.name : undefined} />
+      ) : (
+        <div className="card flex items-center gap-3 p-4">
+          <Icon name="clock" className="text-muted" />
+          <div className="flex-1 text-sm">
+            <div className="font-semibold">Planlanmış maçın yok</div>
+            <div className="text-xs text-muted">{canCreate ? 'Gün ve saati belirleyip üyeleri çağır.' : 'Yönetici maç oluşturunca burada görünecek.'}</div>
           </div>
-        </Link>
-      )}
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="font-bold">En yüksek ratingler</h2>
-          <span className="text-[11px] text-muted">tüm gruplar</span>
-        </div>
-        {top.length === 0 && <p className="p-4 text-sm text-muted">Oylamalar tamamlandıkça burada görünecek.</p>}
-        <div className="divide-y divide-line">
-          {top.map((x, i) => (
-            <Link key={x.player.id} to={`/oyuncu/${x.player.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
-              <span className="w-4 text-xs font-semibold text-muted">{i + 1}</span>
-              <Avatar player={x.player} size={30} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{x.player.name}</span>
-              <span className="text-sm font-extrabold tabular-nums" style={{ color: ratingColor(x.general) }}>{fmtGeneral(x.general)}</span>
+          {canCreate && (
+            <Link to="/mac/yeni" className="btn-primary py-2">
+              <Icon name="plus" size={16} /> Maç
             </Link>
-          ))}
+          )}
         </div>
+      )}
+
+      <PendingTasks tasks={tasks} />
+
+      {/* Telefonda kartım ve son maç burada; masaüstünde sağ sütunda */}
+      <div className={`grid gap-3 lg:hidden ${last ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <MyCardMini player={me} />
+        {last && <LastMatchCard match={last} />}
       </div>
+
+      <QuickLinks />
+    </div>
+  )
+}
+
+/** Masaüstünde sağ sütun: kartım, son maç, gruplarımdaki sıralama */
+function Sidebar({ me, last }: { me: Player; last: Match | null }) {
+  return (
+    <aside className="sticky top-20 hidden space-y-4 pt-4 lg:block">
+      <MyCardMini player={me} />
+      {last && <LastMatchCard match={last} />}
+      <Ranking />
     </aside>
+  )
+}
+
+/** Gruplarımdaki en yüksek genel ratingler */
+function Ranking() {
+  const { data } = useStore()
+  const top = useMemo(() => {
+    const ids = new Set(realGroups(data).flatMap((g) => g.memberIds))
+    return data.players
+      .filter((p) => ids.has(p.id))
+      .map((p) => playerSummary(data, p))
+      .filter((x) => x.generalMatches > 0)
+      .sort((a, b) => b.general - a.general)
+      .slice(0, 5)
+  }, [data])
+  if (top.length === 0) return null
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="font-bold">En yüksek ratingler</h2>
+        <span className="text-[11px] text-muted">gruplarım</span>
+      </div>
+            <div className="divide-y divide-line">
+        {top.map((x, i) => (
+          <Link key={x.player.id} to={`/oyuncu/${x.player.id}`} className={`flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2 ${x.player.id === data.currentUserId ? 'bg-brand-soft' : ''}`}>
+            <span className="w-4 text-xs font-semibold text-muted">{i + 1}</span>
+            <Avatar player={x.player} size={30} />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{x.player.name}</span>
+            <span className="text-sm font-extrabold tabular-nums" style={{ color: ratingColor(x.general) }}>{fmtGeneral(x.general)}</span>
+          </Link>
+        ))}
+      </div>
+    </div>
   )
 }

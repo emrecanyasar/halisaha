@@ -7,7 +7,7 @@ import { Avatar, Icon } from './ui'
 import { adminGroups } from '../lib/groups'
 
 const NAV = [
-  { to: '/', label: 'Maçlar', icon: 'ball', end: true, auth: false },
+  { to: '/', label: 'Ana sayfa', icon: 'home', end: true, auth: false },
   { to: '/kadro', label: 'Kadro Kur', icon: 'lineup', end: false, auth: false },
   { to: '/rakip', label: 'Rakip Bul', icon: 'megaphone', end: false, auth: false },
   { to: '/gruplarim', label: 'Gruplarım', icon: 'users', end: false, auth: true },
@@ -29,6 +29,41 @@ function Logo({ club }: { club?: string }) {
   )
 }
 
+const LANDING_NAV = [
+  { to: '/', label: 'Ana sayfa', end: true },
+  { to: '/kadro', label: 'Kadro kur', end: false },
+  { to: '/rakip', label: 'Rakip bul', end: false },
+  { to: '/rating-nasil', label: 'Rating nasıl?', end: false },
+]
+
+/** Tanıtım sayfasının ince, köşesiz üst menüsü (tasarım A) */
+function LandingHeader() {
+  const { pathname } = useLocation()
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-10 px-5 lg:h-[60px] lg:px-6">
+        <Link to="/" className="flex items-center gap-2.5">
+          <span className="grid h-7 w-7 place-items-center bg-brand text-black">
+            <Icon name="ball" size={16} />
+          </span>
+          <span className="font-display text-[17px] text-white">HALISAHA</span>
+        </Link>
+        <nav className="hidden items-center gap-7 text-[11px] font-bold uppercase tracking-[0.14em] lg:flex">
+          {LANDING_NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'text-brand' : 'text-white/60 hover:text-white')}>
+              {n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="ml-auto flex items-center gap-5 text-[11px] font-bold uppercase tracking-[0.14em]">
+          <Link to="/giris" state={{ from: pathname }} className="text-white/75 hover:text-white">Giriş yap</Link>
+          <Link to="/kayit" className="bg-brand px-4 py-2.5 text-black hover:brightness-110">Kayıt ol</Link>
+        </div>
+      </div>
+    </header>
+  )
+}
+
 /** Uygulama çerçevesi. Giriş zorunlu değil; giriş yapılmadıysa sağ üstte "Giriş yap" gösterilir.
  *  Mobil: üst bar + alt menü. Masaüstü (lg+): menülü üst başlık. */
 export default function Layout() {
@@ -36,6 +71,12 @@ export default function Layout() {
   const me = data.players.find((p) => p.id === data.currentUserId)
   const { pathname } = useLocation()
   const nav = NAV.filter((n) => !n.auth || me)
+  // Giriş yapmamış ziyaretçinin ana sayfası koyu ve tam genişlikte (Landing)
+  const landing = pathname === '/' && !me
+  // Sayfa kenarından çekince (overscroll) açık zemin görünmesin
+  useEffect(() => {
+    document.documentElement.classList.toggle('theme-dark', landing)
+  }, [landing])
   // Genel rating (kimlik): tüm gruplardaki maçlardan
   const myGeneral = useMemo(() => (me ? playerSummary(data, me).general : null), [data, me])
   useEffect(() => {
@@ -43,7 +84,8 @@ export default function Layout() {
   }, [pathname])
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={`flex min-h-screen flex-col ${landing ? 'theme-dark' : ''}`}>
+      {landing ? <LandingHeader /> : (
       <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 px-4 lg:h-16 lg:px-6">
           <div className="lg:hidden">
@@ -103,6 +145,7 @@ export default function Layout() {
           </div>
         </div>
       </header>
+      )}
 
       {syncError && (
         <div role="alert" className="mx-auto mt-2 flex w-full max-w-6xl items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 lg:px-6">
@@ -110,7 +153,7 @@ export default function Layout() {
           <button onClick={clearSyncError} className="font-semibold hover:underline">Kapat</button>
         </div>
       )}
-      <main className="mx-auto w-full max-w-2xl flex-1 pb-24 lg:max-w-6xl lg:px-6 lg:pb-10 lg:pt-2">
+      <main className={landing ? 'w-full flex-1 pb-16 lg:pb-0' : 'mx-auto w-full max-w-2xl flex-1 pb-24 lg:max-w-6xl lg:px-6 lg:pb-10 lg:pt-2'}>
         <Outlet />
       </main>
 
