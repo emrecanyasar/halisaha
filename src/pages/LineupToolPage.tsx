@@ -30,7 +30,11 @@ import {
   type LineupState,
 } from '../lib/lineup'
 import { renderLineupPng, shareOrDownloadPng } from '../lib/lineupImage'
-import type { Team, TeamSide } from '../types'
+import type { Group, Player, Team, TeamSide } from '../types'
+import { useStore } from '../store/StoreContext'
+import { realGroups } from '../lib/home'
+import { membersOf } from '../lib/groups'
+import { playerAttributes } from '../lib/stats'
 
 const DRAFT_KEY = 'halisaha:kadro'
 
@@ -53,6 +57,8 @@ const loadInitial = (code: string | null): { state: LineupState; fromLink: boole
 
 /** Giriş gerektirmeyen kadro kurma aracı. */
 export default function LineupToolPage() {
+  const { data } = useStore()
+  const myGroups = useMemo(() => realGroups(data), [data])
   const [params, setParams] = useSearchParams()
   const [{ state: initial, fromLink }] = useState(() => loadInitial(params.get('k')))
   const [s, setS] = useState<LineupState>(initial)
@@ -115,6 +121,25 @@ export default function LineupToolPage() {
     setS({ ...s, players: s.players.filter((p) => p.id !== id), teamA: clear(s.teamA), teamB: clear(s.teamB) })
   }
   const clearAll = () => setS(newLineup(s.perSide))
+  /** Grup üyesini listeye ekler ya da (zaten varsa) çıkarır; puanları ve kalecilik sitedeki verisinden gelir */
+  const key = (n: string) => n.toLocaleLowerCase('tr')
+  const inList = (p: Player) => s.players.find((x) => key(x.name) === key(p.name))
+  const fromMember = (p: Player): LineupPlayer => {
+    const pa = playerAttributes(data, p.id)
+    const lp = makePlayer(p.name.slice(0, 24))
+    lp.gk = p.position === 'KL'
+    if (pa) lp.attrs = Object.fromEntries(ATTR_KEYS.map((k) => [k, Math.max(1, Math.min(10, Math.round(pa.attrs[k] / 10)))]))
+    return lp
+  }
+  const toggleMember = (p: Player) => {
+    const found = inList(p)
+    if (found) removePlayer(found.id)
+    else setS({ ...s, players: [...s.players, fromMember(p)] })
+  }
+  const addMembers = (ps: Player[]) => {
+    const fresh = ps.filter((p) => !inList(p)).map(fromMember)
+    if (fresh.length) setS({ ...s, players: [...s.players, ...fresh] })
+  }
 
   // ---- Takımlar ----
   const setTeam = (side: TeamSide, patch: Partial<Team>) =>
@@ -258,6 +283,7 @@ export default function LineupToolPage() {
                 </span>
               )}
             </div>
+            {myGroups.length > 0 && <GroupPicker groups={myGroups} members={(g) => membersOf(data, g)} isIn={(p) => !!inList(p)} onToggle={toggleMember} onAddAll={addMembers} />}
             <textarea
               value={names}
               onChange={(e) => setNames(e.target.value)}
@@ -723,5 +749,71 @@ function Stars({ value, onChange }: { value: number; onChange: (v: number) => vo
         </button>
       ))}
     </span>
+  )
+}
+
+/** Giriş yapmış üye için isteğe bağlı: grubundan oyuncu seç (çipe dokun = ekle / çıkar). Grup seçmeden de kadro kurulabilir. */
+function GroupPicker({
+  groups,
+  members,
+  isIn,
+  onToggle,
+  onAddAll,
+}: {
+  groups: Group[]
+  members: (g: Group) => Player[]
+  isIn: (p: Player) => boolean
+  onToggle: (p: Player) => void
+  onAddAll: (ps: Player[]) => void
+}) {
+  const [gid, setGid] = useState('')
+  const g = groups.find((x) => x.id === gid)
+  const list = g ? members(g) : []
+  const added = list.filter(isIn).length
+  return (
+    <div className="mt-3 border border-white/12 p-3">
+      <label className="flex items-center gap-2">
+        <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Grubundan ekle</span>
+        <select value={gid} onChange={(e) => setGid(e.target.value)} className="input min-w-0 flex-1 bg-black py-2 text-sm">
+          <option value="">Seçme, isimleri kendim yazacağım</option>
+          {groups.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {g && (
+        <>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {list.map((p) => {
+              const on = isIn(p)
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => onToggle(p)}
+                  aria-pressed={on}
+                  className={`border px-2.5 py-1.5 text-xs ${on ? 'border-brand bg-brand font-bold text-black' : 'border-white/20 font-semibold text-white/75 hover:border-white/40'}`}
+                >
+                  {on ? '✓ ' : ''}
+                  {p.name}
+                  {p.position === 'KL' ? ' · KL' : ''}
+                </button>
+              )
+            })}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-3 text-[11px] text-muted">
+            <span>
+              {added}/{list.length} listede · puanları sitedeki oylardan gelir
+            </span>
+            {added < list.length && (
+              <button onClick={() => onAddAll(list)} className="shrink-0 font-extrabold uppercase tracking-[0.12em] text-brand hover:underline">
+                Hepsini ekle
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   )
 }
