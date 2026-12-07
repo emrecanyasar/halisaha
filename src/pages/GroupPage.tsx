@@ -66,7 +66,7 @@ export default function GroupPage() {
     <div className="pb-6">
       {/* Geniş kapak, dev ad (tasarım G3A); kapak yoksa çim desenli zemin */}
       <div
-        className="relative flex min-h-48 items-end overflow-hidden bg-cover bg-center text-white sm:min-h-72 lg:mt-2 lg:min-h-80"
+        className="on-media relative flex min-h-48 items-end overflow-hidden bg-cover bg-center text-white sm:min-h-72 lg:mt-2 lg:min-h-80"
         style={{
           backgroundImage: group.coverUrl
             ? `linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.15) 40%, rgba(0,0,0,.9) 100%), url(${group.coverUrl})`
@@ -438,7 +438,7 @@ function SettingsTab({ group, canEdit }: { group: Group; canEdit: boolean }) {
           <div>
             <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted" htmlFor="gn">Grup adı</label>
             <div className="flex gap-2">
-              <input id="gn" className="input bg-black" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+              <input id="gn" className="input bg-bg" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
               <button className="btn-hero bg-brand py-2.5 text-black disabled:opacity-40" disabled={name.trim().length < 2 || name.trim() === group.name} onClick={() => store.updateGroup(group.id, { name: name.trim() })}>
                 Kaydet
               </button>

@@ -343,7 +343,7 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
       <div className="relative mx-auto" style={{ width: geo.dw * scale, height: stageH * scale }}>
       <div
         ref={stageRef}
-        className="absolute left-0 top-0 select-none overflow-hidden text-white"
+        className="on-media absolute left-0 top-0 select-none overflow-hidden text-white"
         style={{ width: geo.dw, transform: `scale(${scale})`, transformOrigin: '0 0', background: 'radial-gradient(120% 70% at 50% 0%, #1e3a8a 0%, #0b1530 55%, #050a18 100%)' }}
       >
         {/* tribün ve ışıklar */}

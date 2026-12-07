@@ -49,7 +49,7 @@ export default function Landing() {
         <div
           className="-mt-6 aspect-[4/3] w-full bg-cover sm:aspect-[16/7] lg:-mt-10 lg:aspect-[21/8]"
           style={{
-            backgroundImage: `linear-gradient(180deg, #000 0%, rgba(0,0,0,.25) 22%, rgba(0,0,0,0) 45%, rgba(0,0,0,.6) 100%), url(${PHOTO})`,
+            backgroundImage: `linear-gradient(180deg, var(--color-bg) 0%, rgba(0,0,0,.25) 22%, rgba(0,0,0,0) 45%, rgba(0,0,0,.6) 100%), url(${PHOTO})`,
             backgroundPosition: 'center 60%',
           }}
         />
@@ -115,13 +115,13 @@ export default function Landing() {
       {/* ---------- Kapanış çağrısı ---------- */}
       <section
         className="relative grid min-h-[520px] place-items-center overflow-hidden bg-cover px-5 py-16"
-        style={{ backgroundImage: `linear-gradient(180deg, #000 0%, rgba(0,0,0,.35) 30%, rgba(0,0,0,.55) 100%), url(${PHOTO})`, backgroundPosition: 'center 85%' }}
+        style={{ backgroundImage: `linear-gradient(180deg, var(--color-bg) 0%, rgba(0,0,0,.35) 30%, rgba(0,0,0,.55) 100%), url(${PHOTO})`, backgroundPosition: 'center 85%' }}
       >
         {/* Dev filigran yazı */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[-0.12em] select-none text-center font-display text-[19vw] leading-none text-white/15">
+        <div aria-hidden className="on-media pointer-events-none absolute inset-x-0 bottom-[-0.12em] select-none text-center font-display text-[19vw] leading-none text-white/15">
           HALISAHA
         </div>
-        <div className="relative w-full max-w-md bg-black px-6 py-10 text-center sm:px-10">
+        <div className="relative w-full max-w-md bg-bg px-6 py-10 text-center sm:px-10">
           <h2 className="font-display text-[clamp(34px,8vw,52px)]">
             MAÇA
             <br />
@@ -162,7 +162,7 @@ export const DOTS: [number, number, string][] = [
 function Feature({ title, label, text, cta, to, bg, pitch }: { title: ReactNode; label: string; text: string; cta: string; to: string; bg: CSSProperties; pitch?: boolean }) {
   return (
     <Link to={to} className="group w-[78%] shrink-0 snap-start sm:w-[46%] lg:w-auto">
-      <div className="relative grid aspect-square place-items-center overflow-hidden bg-cover transition duration-300 group-hover:brightness-110" style={bg}>
+      <div className="on-media relative grid aspect-square place-items-center overflow-hidden bg-cover transition duration-300 group-hover:brightness-110" style={bg}>
         {pitch &&
           DOTS.map(([x, y, c], i) => (
             <span key={i} className="absolute h-4 w-4 rounded-full border-2 border-black/40" style={{ left: `${x}%`, top: `${y}%`, background: c, transform: 'translate(-50%,-50%)' }} />
@@ -182,7 +182,7 @@ function Feature({ title, label, text, cta, to, bg, pitch }: { title: ReactNode;
 
 function Footer() {
   return (
-    <footer className="border-t border-white/10 bg-[linear-gradient(180deg,#000_40%,#052e16_100%)]">
+    <footer className="on-media border-t border-white/10 text-white bg-[linear-gradient(180deg,#000_40%,#052e16_100%)]">
       <div className={`${wrap} grid gap-10 py-14 lg:grid-cols-[1fr_auto]`}>
         <div className="max-w-xs">
           <div className="flex items-center gap-2.5 text-lg font-extrabold">

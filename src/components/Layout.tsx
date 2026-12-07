@@ -5,6 +5,8 @@ import { fmtGeneral, ratingColor } from '../lib/utils'
 import { useStore } from '../store/StoreContext'
 import { Avatar, Icon } from './ui'
 import { adminGroups } from '../lib/groups'
+import { setTheme, useTheme } from '../lib/theme'
+import ProfileMenu from './ProfileMenu'
 import type { Player } from '../types'
 
 const NAV = [
@@ -32,6 +34,8 @@ function Logo({ club }: { club?: string }) {
 
 /** Koyu tasarıma geçmiş sayfalar ("/" ile biten önek eşleşir) */
 const DARK_ROUTES = ['/', '/kadro', '/gruplarim', '/grup/']
+/** Oyuncu kartı ekranı (yeni oyuncu ve düzenleme formları hariç) */
+const PLAYER_DETAIL = /^\/oyuncu\/(?!yeni$)[^/]+$/
 /** Maç detay sayfası (maç oluşturma, oy verme ve skor girme sayfaları hariç) */
 const MATCH_DETAIL = /^\/mac\/(?!yeni$)[^/]+$/
 
@@ -43,11 +47,11 @@ const LANDING_NAV = [
 ]
 
 /** Koyu ana sayfanın ince, köşesiz üst menüsü (tasarım 1A). Üyeye profil ve "Maç oluştur" gösterir. */
-function LandingHeader({ me, myGeneral, canCreate }: { me?: Player; myGeneral: number | null; canCreate: boolean }) {
+function LandingHeader({ me, myGeneral, myMatches, canCreate }: { me?: Player; myGeneral: number | null; myMatches: number; canCreate: boolean }) {
   const { pathname } = useLocation()
   const links = me ? NAV.map((n) => ({ to: n.to, label: n.label, end: n.end })) : LANDING_NAV
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-bg/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-10 px-5 lg:h-[60px] lg:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="grid h-7 w-7 place-items-center bg-brand text-black">
@@ -69,8 +73,8 @@ function LandingHeader({ me, myGeneral, canCreate }: { me?: Player; myGeneral: n
                 + Maç oluştur
               </Link>
             )}
-            <Link to="/profil" className="flex items-center gap-2.5 text-xs font-semibold text-white" title="Hesabım">
-              <span className="hidden max-w-40 truncate sm:inline">{me.name}</span>
+            <ProfileMenu me={me} general={myGeneral} matches={myMatches}>
+              <span className="hidden max-w-40 truncate text-xs font-semibold text-white sm:inline">{me.name}</span>
               <span
                 className="px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums"
                 style={{ background: myGeneral != null ? ratingColor(myGeneral) + '26' : 'rgba(255,255,255,.08)', color: myGeneral != null ? ratingColor(myGeneral) : '#9aa0a6' }}
@@ -79,16 +83,34 @@ function LandingHeader({ me, myGeneral, canCreate }: { me?: Player; myGeneral: n
                 {myGeneral != null ? fmtGeneral(myGeneral) : '–'}
               </span>
               <Avatar player={me} size={30} color="#22c55e" />
-            </Link>
+            </ProfileMenu>
           </div>
         ) : (
           <div className="ml-auto flex items-center gap-5 text-[11px] font-bold uppercase tracking-[0.14em]">
+            <ThemeToggle />
             <Link to="/giris" state={{ from: pathname }} className="text-white/75 hover:text-white">Giriş yap</Link>
             <Link to="/kayit" className="bg-brand px-4 py-2.5 text-black hover:brightness-110">Kayıt ol</Link>
           </div>
         )}
       </div>
     </header>
+  )
+}
+
+/** Koyu / açık tema düğmesi: bir sonraki temanın simgesini gösterir */
+export function ThemeToggle({ className = '' }: { className?: string }) {
+  const theme = useTheme()
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next)}
+      className={`grid h-8 w-8 shrink-0 place-items-center text-white/70 hover:text-brand ${className}`}
+      aria-label={next === 'light' ? 'Açık temaya geç' : 'Koyu temaya geç'}
+      title={next === 'light' ? 'Açık tema (beyaz zemin)' : 'Koyu tema'}
+    >
+      <Icon name={next === 'light' ? 'sun' : 'moon'} size={18} />
+    </button>
   )
 }
 
@@ -100,22 +122,29 @@ export default function Layout() {
   const { pathname } = useLocation()
   const nav = NAV.filter((n) => !n.auth || me)
   // Yeni (koyu) tasarıma geçmiş sayfalar; giriş yapmamış ziyaretçinin ana sayfası ayrıca tam genişlikte (Landing)
-  const dark = DARK_ROUTES.some((r) => (r.endsWith('/') ? pathname.startsWith(r) : pathname === r)) || MATCH_DETAIL.test(pathname)
+  const dark = DARK_ROUTES.some((r) => (r.endsWith('/') ? pathname.startsWith(r) : pathname === r)) || MATCH_DETAIL.test(pathname) || PLAYER_DETAIL.test(pathname)
   const landing = pathname === '/' && !me
-  // Sayfa kenarından çekince (overscroll) açık zemin görünmesin
+  // Yeni tasarımlı sayfaların teması kullanıcının seçimi (koyu / açık)
+  const theme = useTheme()
+  const themeClass = dark ? (theme === 'light' ? 'theme-light' : 'theme-dark') : ''
+  // Sayfa kenarından çekince (overscroll) zemin rengi aynı kalsın
   useEffect(() => {
-    document.documentElement.classList.toggle('theme-dark', dark)
-  }, [dark])
+    const root = document.documentElement.classList
+    root.toggle('theme-dark', themeClass === 'theme-dark')
+    root.toggle('theme-light', themeClass === 'theme-light')
+  }, [themeClass])
   // Genel rating (kimlik): tüm gruplardaki maçlardan
-  const myGeneral = useMemo(() => (me ? playerSummary(data, me).general : null), [data, me])
+  const mySummary = useMemo(() => (me ? playerSummary(data, me) : null), [data, me])
+  const myGeneral = mySummary ? mySummary.general : null
+  const myMatches = mySummary?.matches ?? 0
   const canCreate = !!me && adminGroups(data).length > 0
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
 
   return (
-    <div className={`flex min-h-screen flex-col ${dark ? 'theme-dark' : ''}`}>
-      {dark ? <LandingHeader me={me} myGeneral={myGeneral} canCreate={canCreate} /> : (
+    <div className={`flex min-h-screen flex-col ${themeClass}`}>
+      {dark ? <LandingHeader me={me} myGeneral={myGeneral} myMatches={myMatches} canCreate={canCreate} /> : (
       <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 px-4 lg:h-16 lg:px-6">
           <div className="lg:hidden">
@@ -156,7 +185,8 @@ export default function Layout() {
               </Link>
             )}
             {me ? (
-              <Link to="/profil" className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-3 pr-1 text-xs hover:bg-line lg:text-sm" title="Hesabım">
+              <ProfileMenu me={me} general={myGeneral} matches={myMatches}>
+              <span className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-3 pr-1 text-xs hover:bg-line lg:text-sm">
                 <span className="max-w-28 truncate font-medium lg:max-w-40">{me.name}</span>
                 <span
                   className="rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums"
@@ -166,7 +196,8 @@ export default function Layout() {
                   {myGeneral != null ? fmtGeneral(myGeneral) : '–'}
                 </span>
                 <Avatar player={me} size={28} color="#16a34a" />
-              </Link>
+              </span>
+              </ProfileMenu>
             ) : (
               <Link to="/giris" state={{ from: pathname }} className="btn-primary py-2 text-sm">
                 Giriş yap

@@ -104,7 +104,7 @@ export default function GroupRanking({ group }: { group: Group }) {
     )
   }
   const rankCls = (i: number) =>
-    i === 0 ? 'bg-[#c99a35] text-black' : i === 1 ? 'bg-[#8a94a3] text-black' : i === 2 ? 'bg-[#b06a3b] text-white' : 'text-ink'
+    i === 0 ? 'bg-[#c99a35] text-black' : i === 1 ? 'bg-[#8a94a3] text-black' : i === 2 ? 'on-media bg-[#b06a3b] text-white' : 'text-ink'
 
   return (
     <div className="space-y-2">
@@ -172,17 +172,17 @@ export default function GroupRanking({ group }: { group: Group }) {
             {sorted.map((r, i) => (
               <tr
                 key={r.id}
-                className={`${r.id === me ? 'bg-[#0f2417]' : ''} ${r.played ? '' : 'text-muted opacity-50 grayscale'}`}
+                className={`${r.id === me ? 'bg-[color-mix(in_srgb,var(--color-brand)_14%,var(--color-surface))]' : ''} ${r.played ? '' : 'text-muted opacity-50 grayscale'}`}
                 title={r.played ? undefined : 'Henüz bu grupta maç yapmadı'}
               >
-                <td className={`sticky left-0 z-10 w-10 min-w-10 px-2 py-2 text-center ${r.id === me ? 'bg-[#0f2417]' : 'bg-surface'}`}>
+                <td className={`sticky left-0 z-10 w-10 min-w-10 px-2 py-2 text-center ${r.id === me ? 'bg-[color-mix(in_srgb,var(--color-brand)_14%,var(--color-surface))]' : 'bg-surface'}`}>
                   {r.played ? (
                     <span className={`inline-grid h-6 min-w-6 place-items-center rounded-md px-1 text-xs font-extrabold ${rankCls(i)}`}>{i + 1}</span>
                   ) : (
                     <span className="text-xs">–</span>
                   )}
                 </td>
-                <td className={`sticky left-10 z-10 w-5 min-w-5 px-0 py-2 text-center text-xs font-black ${r.id === me ? 'bg-[#0f2417]' : 'bg-surface'}`}>
+                <td className={`sticky left-10 z-10 w-5 min-w-5 px-0 py-2 text-center text-xs font-black ${r.id === me ? 'bg-[color-mix(in_srgb,var(--color-brand)_14%,var(--color-surface))]' : 'bg-surface'}`}>
                   {r.trend > 0.005 ? (
                     <span className="text-brand" title={`Son maçta ${fmtGeneralDelta(r.trend)}`}>▲</span>
                   ) : r.trend < -0.005 ? (
@@ -192,7 +192,7 @@ export default function GroupRanking({ group }: { group: Group }) {
                   )}
                 </td>
                 {/* Sıra, eğilim ve isim sütunları yana kaydırırken sabit kalır (telefon) */}
-                <td className={`sticky left-[3.75rem] z-10 px-2 py-2 shadow-[4px_0_6px_-4px_rgba(0,0,0,.6)] ${r.id === me ? 'bg-[#0f2417]' : 'bg-surface'}`}>
+                <td className={`sticky left-[3.75rem] z-10 px-2 py-2 shadow-[4px_0_6px_-4px_rgba(0,0,0,.6)] ${r.id === me ? 'bg-[color-mix(in_srgb,var(--color-brand)_14%,var(--color-surface))]' : 'bg-surface'}`}>
                   <Link to={`/oyuncu/${r.id}`} className="flex items-center gap-2 font-semibold hover:underline">
                     <Avatar player={data.players.find((p) => p.id === r.id)} size={26} />
                     <span className="max-w-24 truncate sm:max-w-40">{r.name}</span>
@@ -208,7 +208,7 @@ export default function GroupRanking({ group }: { group: Group }) {
                   <Last5 items={r.last5} />
                 </td>
                 <td className="px-2 py-2 text-center">
-                  <span className="inline-grid h-7 min-w-11 place-items-center px-1.5 text-sm font-black text-white" style={{ background: ratingColor(r.rating) }}>
+                  <span className="on-media inline-grid h-7 min-w-11 place-items-center px-1.5 text-sm font-black text-white" style={{ background: ratingColor(r.rating) }}>
                     {fmtGeneral(r.rating)}
                   </span>
                 </td>

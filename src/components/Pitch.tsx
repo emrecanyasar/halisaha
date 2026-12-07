@@ -124,7 +124,7 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
   return (
     <div
       ref={ref}
-      className={`relative mx-auto aspect-[68/105] overflow-hidden rounded-2xl border select-none transition-shadow [container-type:inline-size] ${
+      className={`on-media relative mx-auto aspect-[68/105] overflow-hidden rounded-2xl border select-none transition-shadow [container-type:inline-size] ${
         fit ? 'max-w-full' : 'w-full max-w-md'
       } ${highlight ? 'border-brand shadow-[0_0_0_4px_rgba(22,163,74,.25)]' : 'border-line'}`}
       style={{

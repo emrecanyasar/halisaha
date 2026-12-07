@@ -94,7 +94,7 @@ export default function NextMatchCard({ match, groupName }: { match: Match; grou
             </button>
             <button
               onClick={() => store.setAttendance(match.id, me, mine === 'no' ? null : 'no')}
-              className={`py-3 text-[11px] font-extrabold uppercase tracking-[0.12em] ${mine === 'no' ? 'bg-red-600 text-white' : 'border border-white/20 hover:border-red-500'}`}
+              className={`py-3 text-[11px] font-extrabold uppercase tracking-[0.12em] ${mine === 'no' ? 'on-media bg-red-600 text-white' : 'border border-white/20 hover:border-red-500'}`}
             >
               {mine === 'no' ? '✕ Gelmiyorum' : 'Gelmiyorum'}
             </button>

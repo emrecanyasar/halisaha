@@ -1,12 +1,18 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
-import { Avatar, Icon, PageHeader } from '../components/ui'
+import { Avatar, Icon } from '../components/ui'
 import { positionText } from '../lib/constants'
 import { isValidEmail } from '../lib/auth'
 import { PasswordInput, StrengthMeter } from './auth/common'
 
+/** Eski Hesabım sayfası: hesap formları artık Ayarlar ekranında */
 export default function ProfilePage() {
+  return <Navigate to="/ayarlar" replace />
+}
+
+/** Ayarlar ekranının hesap bölümü: kimlik, kişisel bilgiler, şifre, çıkış */
+export function AccountSection() {
   const store = useStore()
   const { data } = store
   const nav = useNavigate()
@@ -44,8 +50,7 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <PageHeader title="Hesabım" />
-      <div className="grid gap-4 px-4 lg:grid-cols-2 lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <div className="space-y-4">
           <div className="card flex items-center gap-4 p-4">
             <Avatar player={me} size={64} color="#16a34a" />
@@ -55,17 +60,8 @@ export default function ProfilePage() {
               <div className="text-xs text-muted">{positionText(me)}{me.number ? ` · #${me.number}` : ''}</div>
             </div>
           </div>
-          <Link to={`/oyuncu/${me.id}`} className="card flex items-center justify-between px-4 py-3 text-sm font-semibold hover:bg-surface-2">
-            Oyuncu kartımı gör <span className="text-muted">→</span>
-          </Link>
-          <Link to="/gruplarim" className="card flex items-center justify-between px-4 py-3 text-sm font-semibold hover:bg-surface-2">
-            Gruplarım ({store.data.groups.filter((g) => g.memberIds.includes(me.id)).length}) <span className="text-muted">→</span>
-          </Link>
           <Link to={`/oyuncu/${me.id}/duzenle`} className="card flex items-center justify-between px-4 py-3 text-sm font-semibold hover:bg-surface-2">
             Mevki, forma no ve ayak bilgisi <span className="text-muted">→</span>
-          </Link>
-          <Link to="/ayarlar" className="card flex items-center justify-between px-4 py-3 text-sm font-semibold hover:bg-surface-2">
-            Ayarlar ve veriler <span className="text-muted">→</span>
           </Link>
           <button
             className="btn-danger w-full"

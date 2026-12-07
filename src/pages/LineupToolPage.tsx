@@ -292,7 +292,7 @@ export default function LineupToolPage() {
               }}
               rows={4}
               placeholder={'Her satıra bir isim yaz ya da WhatsApp listesini yapıştır:\nAhmet\nMehmet\nCan'}
-              className="input mt-3 resize-y bg-black"
+              className="input mt-3 resize-y bg-bg"
             />
             <button onClick={addNames} disabled={!names.trim()} className={`${btnGhost} mt-2 w-full`}>
               <Icon name="plus" size={16} /> Listeye ekle
@@ -343,11 +343,11 @@ export default function LineupToolPage() {
                 return (
                   <div key={side} className="space-y-2">
                     <div className="flex gap-2">
-                      <input value={t.name} maxLength={24} onChange={(e) => setTeam(side, { name: e.target.value })} className="input flex-1 bg-black" aria-label="Takım adı" />
+                      <input value={t.name} maxLength={24} onChange={(e) => setTeam(side, { name: e.target.value })} className="input flex-1 bg-bg" aria-label="Takım adı" />
                       <select
                         value={t.formation.join('-')}
                         onChange={(e) => setTeam(side, { formation: e.target.value.split('-').map(Number), positions: [] })}
-                        className="input w-28 bg-black"
+                        className="input w-28 bg-bg"
                         aria-label="Diziliş"
                       >
                         {FORMATIONS[s.perSide]!.map((f) => (
@@ -362,7 +362,7 @@ export default function LineupToolPage() {
                         <button
                           key={c}
                           onClick={() => setTeam(side, { color: c })}
-                          className={`h-6 w-6 rounded-full border ${t.color === c ? 'ring-2 ring-brand ring-offset-2 ring-offset-black' : 'border-white/20'}`}
+                          className={`h-6 w-6 rounded-full border ${t.color === c ? 'ring-2 ring-brand ring-offset-2 ring-offset-bg' : 'border-white/20'}`}
                           style={{ background: c }}
                           aria-label={`Renk ${c}`}
                         />
@@ -507,7 +507,7 @@ function DisplaySwitch({ value, onChange }: { value: PitchDisplay; onChange: (v:
           aria-label={d.label}
           title={d.label}
           onClick={() => onChange(d.id)}
-          className={`grid h-9 w-9 place-items-center ${value === d.id ? 'bg-brand text-black' : 'bg-black/70 text-white hover:bg-black/85'}`}
+          className={`grid h-9 w-9 place-items-center ${value === d.id ? 'bg-brand text-black' : 'on-media bg-black/70 text-white hover:bg-black/85'}`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={d.icon} />
@@ -774,7 +774,7 @@ function GroupPicker({
     <div className="mt-3 border border-white/12 p-3">
       <label className="flex items-center gap-2">
         <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Grubundan ekle</span>
-        <select value={gid} onChange={(e) => setGid(e.target.value)} className="input min-w-0 flex-1 bg-black py-2 text-sm">
+        <select value={gid} onChange={(e) => setGid(e.target.value)} className="input min-w-0 flex-1 bg-bg py-2 text-sm">
           <option value="">Seçme, isimleri kendim yazacağım</option>
           {groups.map((x) => (
             <option key={x.id} value={x.id}>

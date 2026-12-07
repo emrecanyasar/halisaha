@@ -54,7 +54,7 @@ export default function GroupsPage() {
     <>
       <div>
         <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted" htmlFor="gname">Grup adı</label>
-        <input id="gname" className="input bg-black" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn: Perşembe Akşamı Halı Saha" />
+        <input id="gname" className="input bg-bg" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn: Perşembe Akşamı Halı Saha" />
       </div>
       <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-brand)]" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
@@ -71,7 +71,7 @@ export default function GroupsPage() {
   const joinFields = (
     <>
       <input
-        className="input bg-black text-center font-mono text-xl font-extrabold uppercase tracking-[0.35em]"
+        className="input bg-bg text-center font-mono text-xl font-extrabold uppercase tracking-[0.35em]"
         maxLength={8}
         value={code}
         onChange={(e) => setCode(e.target.value)}
@@ -175,7 +175,7 @@ export default function GroupsPage() {
               const admin = g.adminIds.includes(me)
               return (
                 <Link key={g.id} to={`/grup/${g.id}`} className="group block">
-                  <div className="relative flex aspect-video items-end bg-cover bg-center p-4 transition duration-300 group-hover:brightness-110" style={coverStyle(g)}>
+                  <div className="on-media relative flex aspect-video items-end bg-cover bg-center p-4 transition duration-300 group-hover:brightness-110" style={coverStyle(g)}>
                     {admin && <span className="absolute left-3 top-3 bg-amber-500 px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.12em] text-black">YÖNETİCİ</span>}
                     <span className="font-display text-[clamp(26px,6vw,32px)] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.5)]">{g.name.toLocaleUpperCase('tr')}</span>
                   </div>

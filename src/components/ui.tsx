@@ -9,7 +9,7 @@ export function RatingBadge({ value, size = 'md' }: { value: number | null | und
     return <span className={`${cls} inline-flex items-center justify-center rounded-md bg-surface-2 text-muted font-bold`}>–</span>
   return (
     <span
-      className={`${cls} inline-flex items-center justify-center rounded-md font-bold text-white tabular-nums`}
+      className={`${cls} on-media inline-flex items-center justify-center rounded-md font-bold text-white tabular-nums`}
       style={{ background: ratingColor(value) }}
     >
       {fmtMatch(value)}
@@ -53,7 +53,7 @@ export function Avatar({ player, size = 40, color }: { player: (Pick<Player, 'na
     )
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-black/5"
+      className="on-media inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-black/5"
       style={{ width: size, height: size, background: `linear-gradient(135deg, ${bg}, ${bg}aa)`, fontSize: size * 0.38 }}
     >
       {player ? initials(player.name) : '?'}
@@ -160,6 +160,8 @@ const PATHS: Record<string, string> = {
   download: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3',
   lineup: 'M4 3h16v18H4zM4 12h16M12 3v3M12 18v3M9.5 12a2.5 2.5 0 105 0 2.5 2.5 0 10-5 0',
   megaphone: 'M3 11v2a1 1 0 001 1h3l5 4V6L7 10H4a1 1 0 00-1 1zM16 8a5 5 0 010 8M19 5a9 9 0 010 14',
+  sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
   home: 'M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z',
   shield: 'M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z',
   phone: 'M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z',
@@ -201,7 +203,7 @@ export function ConfirmButton({ children, question, onConfirm, className = 'btn-
         <button type="button" className="btn-ghost flex-1" onClick={() => setAsking(false)}>Vazgeç</button>
         <button
           type="button"
-          className={`btn flex-1 ${danger ? 'bg-red-600 text-white' : 'bg-brand text-white'}`}
+          className={`btn on-media flex-1 ${danger ? 'bg-red-600 text-white' : 'bg-brand text-white'}`}
           onClick={() => {
             setAsking(false)
             onConfirm()

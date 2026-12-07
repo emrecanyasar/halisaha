@@ -52,7 +52,7 @@ export default function PlayerCard({
   return (
     <div className="mx-auto w-full max-w-[260px]">
       <div
-        className="relative aspect-[5/7] overflow-hidden shadow-[0_18px_40px_-12px_rgba(15,23,42,.45)]"
+        className="on-media relative aspect-[5/7] overflow-hidden shadow-[0_18px_40px_-12px_rgba(15,23,42,.45)]"
         style={{
           background: t.bg,
           color: t.ink,

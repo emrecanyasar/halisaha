@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { migrate, useStore } from '../store/StoreContext'
 import { Avatar, ConfirmButton, Icon } from '../components/ui'
 import { isDemoPlayer } from '../lib/groups'
+import { setTheme, useTheme, type ThemeMode } from '../lib/theme'
+import { AccountSection } from './ProfilePage'
 
 export default function SettingsPage() {
   const store = useStore()
@@ -39,8 +41,17 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 p-4 lg:max-w-2xl">
+    <div className="space-y-6 p-4 lg:max-w-4xl">
       <h1 className="text-2xl font-extrabold">Ayarlar</h1>
+
+      {data.currentUserId && (
+        <section>
+          <div className="section-title">Hesap</div>
+          <AccountSection />
+        </section>
+      )}
+
+      <ThemePicker />
 
       {store.remoteMode ? (
         <section className="card p-4 text-sm text-muted">
@@ -99,5 +110,40 @@ export default function SettingsPage() {
         <div>{data.accounts.length} hesap · {data.groups.filter((g) => !g.demo).length} grup · {data.players.filter((p) => !isDemoPlayer(p.id)).length} oyuncu · {data.matches.filter((m) => !m.id.startsWith('demo-')).length} maç · {data.votes.length} oy</div>
       </section>
     </div>
+  )
+}
+
+/** Görünüm: yeni tasarımlı sayfalar (ana sayfa, kadro kur, gruplar, maç) koyu ya da beyaz zeminli */
+function ThemePicker() {
+  const theme = useTheme()
+  const opts: { id: ThemeMode; label: string; bg: string; ink: string }[] = [
+    { id: 'dark', label: 'Koyu', bg: '#000000', ink: '#f4f4f5' },
+    { id: 'light', label: 'Açık (beyaz)', bg: '#ffffff', ink: '#0b0c0e' },
+  ]
+  return (
+    <section>
+      <div className="section-title">Görünüm</div>
+      <div className="grid grid-cols-2 gap-3">
+        {opts.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => setTheme(o.id)}
+            aria-pressed={theme === o.id}
+            className={`card overflow-hidden text-left ${theme === o.id ? 'ring-2 ring-brand' : 'hover:border-muted'}`}
+          >
+            <span className="block border-b border-line p-3" style={{ background: o.bg, color: o.ink }}>
+              <span className="block text-sm font-black tracking-wide">SAHAYA ÇIK.</span>
+              <span className="mt-2 inline-block bg-[#22c55e] px-2 py-0.5 text-[10px] font-bold text-black">GELİYORUM</span>
+            </span>
+            <span className="flex items-center justify-between px-3 py-2 text-sm font-semibold">
+              {o.label}
+              {theme === o.id && <Icon name="check" size={16} className="text-brand" />}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 px-1 text-xs text-muted">Bu cihazda saklanır. Üst menüdeki güneş / ay simgesiyle de değiştirebilirsin.</p>
+    </section>
   )
 }

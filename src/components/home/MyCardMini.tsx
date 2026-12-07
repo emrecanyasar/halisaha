@@ -50,7 +50,7 @@ export default function MyCardMini({ player }: { player: Player }) {
           return f?.rating != null ? (
             <span
               key={f.match.id}
-              className="grid h-6 min-w-10 place-items-center px-1 text-xs font-black tabular-nums text-white"
+              className="on-media grid h-6 min-w-10 place-items-center px-1 text-xs font-black tabular-nums text-white"
               style={{ background: ratingColor(f.rating) }}
               title={`${f.match.teamA.name} – ${f.match.teamB.name}`}
             >

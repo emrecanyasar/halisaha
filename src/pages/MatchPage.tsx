@@ -83,7 +83,7 @@ export default function MatchPage() {
               <>
                 {!goalEdit && (
                   <button
-                    className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/20"
+                    className="on-media flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/20"
                     onClick={() => {
                       setGoalEdit(true)
                       window.setTimeout(() => document.getElementById('gol-onayi')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
@@ -92,7 +92,7 @@ export default function MatchPage() {
                     <Icon name="edit" size={16} /> Gol ve asistleri düzenle
                   </button>
                 )}
-                <Link to={`/mac/${match.id}/sonuc`} className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/20">
+                <Link to={`/mac/${match.id}/sonuc`} className="on-media flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/20">
                   <Icon name="edit" size={16} /> Skoru düzenle
                 </Link>
               </>
@@ -179,7 +179,7 @@ function Attendance({ match }: { match: Match }) {
           </button>
           <button
             onClick={() => store.setAttendance(match.id, me, mine === 'no' ? null : 'no')}
-            className={mine === 'no' ? 'btn-hero bg-red-600 text-white' : btnGhost}
+            className={mine === 'no' ? 'btn-hero on-media bg-red-600 text-white' : btnGhost}
           >
             {mine === 'no' ? '✕ Gelmiyorum' : 'Gelmiyorum'}
           </button>
@@ -462,7 +462,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
             <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-brand text-sm font-bold text-black shadow-xl">
               {dragged.number || initials(dragged.name)}
             </span>
-            <span className="rounded bg-black/70 px-1.5 text-[11px] font-semibold text-white">{dragged.name}</span>
+            <span className="on-media rounded bg-black/70 px-1.5 text-[11px] font-semibold text-white">{dragged.name}</span>
           </div>
         </div>
       )}
@@ -546,7 +546,7 @@ function BalanceSheet({ match, open, onClose }: { match: Match; open: boolean; o
           const on = selected.has(p.id)
           return (
             <button key={p.id} onClick={() => toggle(p.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${on ? 'bg-brand/10' : 'hover:bg-surface-2'}`}>
-              <span className={`grid h-5 w-5 place-items-center rounded-md border ${on ? 'border-brand bg-brand text-white' : 'border-line'}`}>
+              <span className={`grid h-5 w-5 place-items-center rounded-md border ${on ? 'on-media border-brand bg-brand text-white' : 'border-line'}`}>
                 {on && <Icon name="check" size={14} />}
               </span>
               <span className="flex-1 text-sm">
@@ -665,7 +665,7 @@ function RatingsTab({ match }: { match: Match }) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 truncate text-[13px] font-bold">
                 {p?.name ?? 'Silinmiş oyuncu'}
-                {isMvp && <span className="shrink-0 bg-[#374df5] px-1.5 text-[9px] font-extrabold tracking-[0.12em] text-white">MAÇIN OYUNCUSU</span>}
+                {isMvp && <span className="on-media shrink-0 bg-[#374df5] px-1.5 text-[9px] font-extrabold tracking-[0.12em] text-white">MAÇIN OYUNCUSU</span>}
               </div>
               <div className="text-[11px] text-muted">{meta}</div>
             </div>
@@ -921,7 +921,7 @@ function PostHighlights({ match }: { match: Match }) {
   return (
     <div className="space-y-2 px-4 pt-4 lg:hidden">
       {mvp && mvpPlayer && (
-        <Link to={`/oyuncu/${mvp.playerId}`} className="flex items-center gap-3 p-4" style={{ background: 'linear-gradient(135deg, #374df5, #1e2a8a)' }}>
+        <Link to={`/oyuncu/${mvp.playerId}`} className="on-media flex items-center gap-3 p-4" style={{ background: 'linear-gradient(135deg, #374df5, #1e2a8a)' }}>
           <Avatar player={mvpPlayer} size={56} color="#374df5" />
           <span className="min-w-0 flex-1">
             <span className="block text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/75">Maçın oyuncusu</span>

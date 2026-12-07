@@ -48,7 +48,7 @@ export default function QuickLinks() {
 function Tile({ title, label, bg, to, onClick, children }: { title: ReactNode; label: string; bg: CSSProperties; to?: string; onClick?: () => void; children?: ReactNode }) {
   const body = (
     <>
-      <div className="relative grid aspect-square max-h-64 w-full place-items-center overflow-hidden bg-cover transition duration-300 group-hover:brightness-110" style={bg}>
+      <div className="on-media relative grid aspect-square max-h-64 w-full place-items-center overflow-hidden bg-cover transition duration-300 group-hover:brightness-110" style={bg}>
         {children}
         <span className="relative text-center font-display text-[38px] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.5)]">{title}</span>
       </div>

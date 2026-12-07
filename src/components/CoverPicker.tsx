@@ -24,7 +24,7 @@ export default function CoverPicker({ group }: { group: Group }) {
   return (
     <div className="card overflow-hidden">
       <div
-        className="relative grid aspect-[4/1] place-items-center bg-cover bg-center"
+        className="on-media relative grid aspect-[4/1] place-items-center bg-cover bg-center"
         style={group.coverUrl ? { backgroundImage: `url(${group.coverUrl})` } : { backgroundImage: 'repeating-linear-gradient(90deg, #15803d 0 32px, #16a34a 32px 64px)' }}
       >
         {!group.coverUrl && <span className="rounded-full bg-black/30 px-3 py-1 text-xs font-semibold text-white">Kapak fotoğrafı yok</span>}

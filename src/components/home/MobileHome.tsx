@@ -88,7 +88,7 @@ function NextHero({ match }: { match: Match }) {
 
   return (
     <div
-      className="flex min-h-[250px] flex-col justify-end bg-cover p-[18px]"
+      className="on-media flex min-h-[250px] flex-col justify-end bg-cover p-[18px] text-white"
       style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.55) 45%, rgba(0,0,0,.95) 100%), url(${PHOTO})`, backgroundPosition: 'center 60%' }}
     >
       <div className="flex items-start justify-between gap-3">
@@ -123,7 +123,7 @@ function NextHero({ match }: { match: Match }) {
           </button>
           <button
             onClick={() => store.setAttendance(match.id, me, mine === 'no' ? null : 'no')}
-            className={`py-3 text-[11px] font-extrabold uppercase tracking-[0.12em] ${mine === 'no' ? 'bg-red-600 text-white' : 'border border-white/25 bg-black/40'}`}
+            className={`py-3 text-[11px] font-extrabold uppercase tracking-[0.12em] ${mine === 'no' ? 'on-media bg-red-600 text-white' : 'border border-white/25 bg-black/40'}`}
           >
             {mine === 'no' ? '✕ Gelmiyorum' : 'Gelmiyorum'}
           </button>
