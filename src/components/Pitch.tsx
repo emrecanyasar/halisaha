@@ -3,6 +3,7 @@ import type { Match, PitchPos, Player, TeamSide } from '../types'
 import { clamp, fmtMatch, initials, ratingColor } from '../lib/utils'
 import { dropTargetOf, slotPos } from '../lib/pitch'
 import { cardTier } from './PlayerCard'
+import PlayerTile, { tileSub } from './PlayerTile'
 
 interface Props {
   match: Match
@@ -14,6 +15,7 @@ interface Props {
   /** Oyuncu sürüklenip bırakıldığında yeni konum (saha yüzdesi) */
   onMove?: (side: TeamSide, index: number, pos: PitchPos) => void
   goalsBy?: Map<string, number>
+  assistsBy?: Map<string, number>
   /** Dışarıdan (kadro listesinden) bırakma hesabı için sahanın DOM referansı */
   pitchRef?: RefObject<HTMLDivElement | null>
   /** Masaüstü: saha ekran yüksekliğine sığacak kadar büyür */
@@ -26,7 +28,8 @@ interface Props {
   cardValues?: Map<string, number>
 }
 
-export type PitchDisplay = 'shirt' | 'dot' | 'card' | 'pill'
+/** tile: açık yeşil sahada fotoğraf/siluet + puan kutusu ve isim şeridi (tasarım S1) */
+export type PitchDisplay = 'shirt' | 'dot' | 'card' | 'pill' | 'tile'
 
 /** Takım renginde forma, üstünde numara */
 export function Shirt({ color, ink, label, size = 40 }: { color: string; ink: string; label: string | number; size?: number }) {
@@ -64,7 +67,8 @@ interface DragState {
   pos: PitchPos
 }
 
-export default function Pitch({ match, players, ratings, mvpId, editable, onSlotClick, onMove, goalsBy, pitchRef, fit, highlight, display = 'dot', cardValues }: Props) {
+export default function Pitch({ match, players, ratings, mvpId, editable, onSlotClick, onMove, goalsBy, assistsBy, pitchRef, fit, highlight, display = 'dot', cardValues }: Props) {
+  const tile = display === 'tile'
   const innerRef = useRef<HTMLDivElement>(null)
   const ref = pitchRef ?? innerRef
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -128,11 +132,11 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
         fit ? 'max-w-full' : 'w-full max-w-md'
       } ${highlight ? 'border-brand shadow-[0_0_0_4px_rgba(22,163,74,.25)]' : 'border-line'}`}
       style={{
-        background: 'repeating-linear-gradient(0deg, #15803d 0 10%, #166534 10% 20%)',
+        background: tile ? 'repeating-linear-gradient(0deg, #2fb34f 0 10%, #29a447 10% 20%)' : 'repeating-linear-gradient(0deg, #15803d 0 10%, #166534 10% 20%)',
         ...(fit ? { height: 'max(520px, calc(100vh - 10rem))' } : {}),
       }}
     >
-      <PitchLines />
+      <PitchLines strong={tile} />
       {sides.map((side) => {
         const team = side === 'A' ? match.teamA : match.teamB
         return team.slots.map((pid, i) => {
@@ -140,6 +144,7 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
           const p = pid ? players.get(pid) : undefined
           const r = pid ? ratings?.get(pid)?.rating : undefined
           const g = pid ? goalsBy?.get(pid) ?? 0 : 0
+          const a = pid ? assistsBy?.get(pid) ?? 0 : 0
           const base = slotPos(team, side, i)
           const dragging = drag?.key === key && drag.moved
           const isTarget = targetKey === key
@@ -155,13 +160,23 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
               onPointerUp={onUp}
               onPointerCancel={() => update(null)}
               onKeyDown={(e) => editable && (e.key === 'Enter' || e.key === ' ') && onSlotClick?.(side, i)}
-              className={`absolute flex w-[clamp(64px,20cqw,96px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 ${
+              className={`absolute flex ${tile && p ? 'w-[clamp(78px,25cqw,124px)]' : 'w-[clamp(64px,20cqw,96px)]'} -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 ${
                 editable ? 'cursor-grab touch-none active:cursor-grabbing' : ''
               } ${dragging ? 'z-20 scale-110' : 'z-10 transition-[left,top] duration-200'}`}
               style={{ left: `${at.x}%`, top: `${at.y}%` }}
             >
               <span className={`relative transition-transform ${isTarget ? 'scale-110' : ''} ${dragging && crossing ? 'opacity-60' : ''}`}>
-                {p ? (
+                {p && tile ? (
+                  <PlayerTile
+                    player={p}
+                    color={team.color}
+                    rating={r}
+                    label={p.number || i + 1}
+                    sub={tileSub(p, team.name, g, a)}
+                    mvp={!!mvpId && pid === mvpId}
+                    ring={dragging ? 'ring-4 ring-white/40' : isTarget ? 'ring-4 ring-amber-300' : ''}
+                  />
+                ) : p ? (
                   <PlayerMark
                     display={display}
                     name={p.name}
@@ -176,21 +191,21 @@ export default function Pitch({ match, players, ratings, mvpId, editable, onSlot
                     +
                   </span>
                 )}
-                {r != null && (
+                {!tile && r != null && (
                   <span className="absolute -right-4 -top-1.5 rounded px-1 text-[10px] font-bold leading-4 text-white shadow" style={{ background: ratingColor(r) }}>
                     {fmtMatch(r)}
                   </span>
                 )}
-                {mvpId && pid === mvpId && (
+                {!tile && mvpId && pid === mvpId && (
                   <span className="absolute -left-3 -top-1.5 text-sm drop-shadow" title="Maçın oyuncusu">⭐</span>
                 )}
-                {g > 0 && (
+                {!tile && g > 0 && (
                   <span className="absolute -bottom-1 -right-2.5 rounded-full bg-white px-1 text-[9px] font-bold leading-4 text-black shadow">
                     ⚽{g > 1 ? g : ''}
                   </span>
                 )}
               </span>
-              {!(p && display === 'pill') && (
+              {!(p && (display === 'pill' || tile)) && (
                 <span className="max-w-full truncate rounded bg-black/55 px-1.5 text-[clamp(11px,2.9cqw,14px)] font-semibold leading-[1.4] text-white">
                   {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
                 </span>
@@ -266,10 +281,10 @@ function TeamTag({ name, color, pos }: { name: string; color: string; pos: 'top'
   )
 }
 
-function PitchLines() {
+function PitchLines({ strong }: { strong?: boolean }) {
   return (
     <svg viewBox="0 0 68 105" className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
-      <g fill="none" stroke="rgba(255,255,255,.55)" strokeWidth=".4">
+      <g fill="none" stroke={strong ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.55)'} strokeWidth={strong ? '.5' : '.4'}>
         <rect x="2" y="2" width="64" height="101" />
         <line x1="2" y1="52.5" x2="66" y2="52.5" />
         <circle cx="34" cy="52.5" r="9.15" />

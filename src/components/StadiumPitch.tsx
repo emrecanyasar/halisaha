@@ -3,6 +3,7 @@ import type { Match, PitchPos, Player, TeamSide } from '../types'
 import { clamp, fmtGeneral, fmtMatch, formatDayHeader, initials, ratingColor } from '../lib/utils'
 import { dropTargetOf, slotPos } from '../lib/pitch'
 import { cardTier, isCutout } from './PlayerCard'
+import PlayerTile, { tileSub } from './PlayerTile'
 
 /**
  * Stadyum gecesi sahası: yandan, orta açıdan perspektif; A takımı solda, B sağda.
@@ -45,7 +46,8 @@ interface Props {
   cardValues?: Map<string, number>
 }
 
-export type StadiumFigure = 'photo' | 'card'
+/** tile: fotoğraf/siluet + puan kutusu ve isim şeridi (tasarım S1) */
+export type StadiumFigure = 'photo' | 'card' | 'tile'
 
 /** Ekran noktasını (perspektifli) saha düzleminde dikey saha yüzdesine çevirir */
 export const toStadiumPercent = (plane: HTMLElement, clientX: number, clientY: number): PitchPos => {
@@ -106,6 +108,10 @@ const fromPlaneY = (y: number) => 50 + (y - 50 - SHIFT) / SPREAD
 
 const shortName = (name: string) => (name.length <= 12 ? name : name.split(' ')[0]!)
 const DRAG_THRESHOLD = 6
+/** Kart + isim görünümü: kart 92 px genişlik, ~100 px yükseklik; dikey (telefon) sahada küçültülür */
+const TILE_W = 92
+const TILE_H = 100
+const TILE_K = { h: 1, v: 0.85 } as const
 
 interface DragState {
   key: string
@@ -338,6 +344,21 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
 
   const cos = Math.cos((geo.tilt * Math.PI) / 180)
   const lift = Math.round(geo.h * (1 - cos) - 10)
+  /**
+   * Saha düzlemindeki bir duruş noktasının perspektif kabındaki ekran konumu ve derinlik ölçeği.
+   * Düzlem: genişlik w, yükseklik h, ortalı; dönüş ekseni alt kenar; önce rotateX(tilt), sonra yukarı kaydırma (lift).
+   */
+  const project = (at: PitchPos) => {
+    const px = vert ? (at.x / 100) * geo.w : ((100 - at.y) / 100) * geo.w
+    const py = vert ? (at.y / 100) * geo.h + FIGURE_DROP_V : (toPlaneY(at.x) / 100) * geo.h + FIGURE_DROP
+    const t = (geo.tilt * Math.PI) / 180
+    const dy = py - geo.h
+    const z = dy * Math.sin(t)
+    const x0 = (geo.dw - geo.w) / 2 + px
+    const y0 = geo.h + dy * Math.cos(t) - lift
+    const k = geo.persp / (geo.persp - z)
+    return { x: geo.dw / 2 + (x0 - geo.dw / 2) * k, y: y0 * k, s: k }
+  }
   return (
     <div ref={wrapRef} className="relative overflow-x-auto overflow-y-hidden rounded-2xl" style={{ height: stageH * scale }}>
       <div className="relative mx-auto" style={{ width: geo.dw * scale, height: stageH * scale }}>
@@ -397,7 +418,7 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                 const a = pid ? assistsBy?.get(pid) ?? 0 : 0
                 return (
                   <div key={key} className="absolute" style={{ ...(vert ? { left: `${at.x}%`, top: `calc(${at.y}% + ${FIGURE_DROP_V}px)` } : { left: `${100 - at.y}%`, top: `calc(${toPlaneY(at.x)}% + ${FIGURE_DROP}px)` }), transformStyle: 'preserve-3d', zIndex: dragging ? 130 : Math.round(vert ? at.y : at.x) }}>
-                    <span className="absolute h-[11px] w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/40 blur-[2px]" />
+                    {!(p && figure === 'tile') && <span className="absolute h-[11px] w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/40 blur-[2px]" />}
                     <div
                       role={editable ? 'button' : undefined}
                       tabIndex={editable ? 0 : undefined}
@@ -410,7 +431,9 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                       className={`absolute bottom-0 left-0 flex flex-col items-center ${editable ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
                       style={{ transform: `translateX(-50%) rotateX(${-geo.tilt}deg)`, transformOrigin: '50% 100%' }}
                     >
-                      {p ? (
+                      {p && figure === 'tile' ? (
+                        <span className="block" style={{ width: TILE_W * TILE_K[mode], height: TILE_H * TILE_K[mode] }} />
+                      ) : p ? (
                         <span
                           className={`relative grid h-[45px] w-12 place-items-center transition-transform ${dragging ? 'scale-110' : ''} ${isTarget ? 'scale-110' : ''} ${dragging && crossing ? 'opacity-60' : ''}`}
                           style={{ color: light ? '#0f172a' : '#fff' }}
@@ -440,7 +463,7 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                         <span className={`grid h-10 w-10 place-items-center rounded-full border-2 border-dashed text-lg ${isTarget ? 'border-amber-300 bg-amber-300/30' : 'border-white/60 bg-black/25'}`}>+</span>
                       )}
                       {/* Koyu isim çipi, gol/asist içinde, puan kutusu yapışık */}
-                      <span className="mt-0.5 flex whitespace-nowrap text-[10px] font-extrabold shadow">
+                      {!(p && figure === 'tile') && <span className="mt-0.5 flex whitespace-nowrap text-[10px] font-extrabold shadow">
                         <span className="bg-black/80 px-1.5 py-px text-white">
                           {p ? shortName(p.name) : editable ? 'Ekle' : 'Boş'}
                           {(g > 0 || a > 0) && (
@@ -456,13 +479,47 @@ export default function StadiumPitch({ match, players, editable, onSlotClick, on
                             {gen != null ? fmtGeneral(gen) : fmtMatch(r!)}
                           </span>
                         )}
-                      </span>
+                      </span>}
                     </div>
                   </div>
                 )
               })
             })}
           </div>
+          {figure === 'tile' && (
+            <div className="pointer-events-none absolute inset-0">
+              {(['A', 'B'] as const).flatMap((side) => {
+                const team = side === 'A' ? match.teamA : match.teamB
+                return team.slots.map((pid, i) => {
+                  const p = pid ? players.get(pid) : undefined
+                  if (!p) return null
+                  const key = `${side}-${i}`
+                  const dragging = drag?.key === key && drag.moved
+                  const at = dragging ? drag.pos : slotPos(team, side, i)
+                  const { x, y, s: k } = project(at)
+                  const r = finished ? ratings?.get(p.id)?.rating : undefined
+                  return (
+                    <div
+                      key={key}
+                      className={`absolute ${dragging && crossing ? 'opacity-60' : ''}`}
+                      style={{ left: x, top: y, width: TILE_W, transform: `translate(-50%, -100%) scale(${k * TILE_K[mode] * (dragging || targetKey === key ? 1.1 : 1)})`, transformOrigin: '50% 100%', zIndex: dragging ? 999 : Math.round(y) }}
+                    >
+                      <PlayerTile
+                        compact
+                        player={p}
+                        color={team.color}
+                        rating={r}
+                        label={p.number || initials(p.name)}
+                        sub={tileSub(p, team.name, goalsBy?.get(p.id) ?? 0, assistsBy?.get(p.id) ?? 0)}
+                        mvp={!!mvpId && p.id === mvpId}
+                        ring={targetKey === key ? 'ring-4 ring-amber-300' : ''}
+                      />
+                    </div>
+                  )
+                })
+              })}
+            </div>
+          )}
         </div>
 
         {/* maç sonu: gol ve asistler, her takım kendi tarafında */}

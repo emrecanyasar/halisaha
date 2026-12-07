@@ -8,6 +8,7 @@ import { adminGroups } from '../lib/groups'
 import { setTheme, useTheme } from '../lib/theme'
 import ProfileMenu from './ProfileMenu'
 import type { Player } from '../types'
+import BrandMark from './BrandMark'
 
 const NAV = [
   { to: '/', label: 'Ana sayfa', icon: 'home', end: true, auth: false },
@@ -19,9 +20,7 @@ const NAV = [
 function Logo({ club }: { club?: string }) {
   return (
     <Link to="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand text-white">
-        <Icon name="ball" size={18} />
-      </span>
+      <BrandMark height={26} />
       <span className="flex flex-col leading-tight">
         <span className="text-lg">
           Halı<span className="text-brand">saha</span>
@@ -54,9 +53,7 @@ function LandingHeader({ me, myGeneral, myMatches, canCreate }: { me?: Player; m
     <header className="sticky top-0 z-40 border-b border-white/10 bg-bg/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-10 px-5 lg:h-[60px] lg:px-6">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 place-items-center bg-brand text-black">
-            <Icon name="ball" size={16} />
-          </span>
+          <BrandMark height={24} />
           <span className="font-display text-[17px] text-white">HALISAHA</span>
         </Link>
         <nav className="hidden items-center gap-7 text-[11px] font-bold uppercase tracking-[0.14em] lg:flex">

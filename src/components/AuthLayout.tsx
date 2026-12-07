@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
 import { Icon } from './ui'
+import BrandMark from './BrandMark'
 
 /** Giriş / kayıt sayfalarının çerçevesi: masaüstünde solda tanıtım paneli, sağda form. */
 export default function AuthLayout() {
@@ -14,9 +15,7 @@ export default function AuthLayout() {
       <aside className="relative hidden w-[46%] max-w-2xl overflow-hidden bg-gradient-to-br from-green-600 via-green-700 to-emerald-900 p-12 text-white lg:flex lg:flex-col">
         <PitchBackdrop />
         <div className="relative flex items-center gap-2 text-xl font-extrabold">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-green-700">
-            <Icon name="ball" size={22} />
-          </span>
+          <BrandMark height={30} />
           Halısaha
         </div>
         <div className="relative mt-auto max-w-md">
@@ -40,9 +39,7 @@ export default function AuthLayout() {
 
       <main className="flex flex-1 flex-col items-center justify-center px-5 py-10">
         <div className="mb-8 flex items-center gap-2 text-xl font-extrabold lg:hidden">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-white">
-            <Icon name="ball" size={22} />
-          </span>
+          <BrandMark height={30} />
           <span>
             Halı<span className="text-brand">saha</span>
           </span>

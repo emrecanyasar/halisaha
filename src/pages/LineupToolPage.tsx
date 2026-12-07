@@ -493,6 +493,7 @@ const DISPLAYS: { id: PitchDisplay; label: string; icon: string }[] = [
   { id: 'dot', label: 'Daire', icon: 'M12 3a9 9 0 100 18 9 9 0 000-18z' },
   { id: 'card', label: 'Kart', icon: 'M6 3h12v18H6zM9 8h6M9 12h6' },
   { id: 'pill', label: 'İsim', icon: 'M3 8h18v8H3zM7 12h.01' },
+  { id: 'tile', label: 'Kart + isim', icon: 'M9 3h6v7H9zM3 13h18v7H3zM9 13v7' },
 ]
 
 /** Saha köşesinde gösterim seçici (tasarım K6B) */

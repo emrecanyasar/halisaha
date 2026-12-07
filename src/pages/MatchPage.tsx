@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useGroupAccess, usePlayerMap, useStore } from '../store/StoreContext'
 import StadiumPitch, { toStadiumPercent, type StadiumFigure } from '../components/StadiumPitch'
+import Pitch, { toPitchPercent } from '../components/Pitch'
 import ShareBar from '../components/ShareBar'
 import { Avatar, ConfirmButton, EmptyState, Icon, PageHeader, Sheet } from '../components/ui'
 import { FORMATIONS, formationLabel, positionText } from '../lib/constants'
@@ -208,11 +209,21 @@ function BigTitle({ title, right }: { title: ReactNode; right?: ReactNode }) {
 
 const FIGURE_KEY = 'halisaha:mac-figur'
 
-/** Sahadaki oyuncu görünümü (fotoğraf / kart): kişiye özel, bu tarayıcıda hatırlanır */
+/** Sahadaki görünüm: stadyumda fotoğraf ya da kart, ya da düz sahada kart + isim (tasarım S1) */
+type Figure = StadiumFigure | 'flat'
+const FIGURES: { id: Figure; label: string }[] = [
+  { id: 'photo', label: 'Fotoğraf' },
+  { id: 'card', label: 'Kart' },
+  { id: 'tile', label: 'Kart + isim' },
+  { id: 'flat', label: 'Düz saha' },
+]
+
+/** Sahadaki oyuncu görünümü: kişiye özel, bu tarayıcıda hatırlanır */
 function useFigure() {
-  const [figure, setFigure] = useState<StadiumFigure>(() => {
+  const [figure, setFigure] = useState<Figure>(() => {
     try {
-      return localStorage.getItem(FIGURE_KEY) === 'card' ? 'card' : 'photo'
+      const v = localStorage.getItem(FIGURE_KEY)
+      return v === 'card' || v === 'tile' || v === 'flat' ? v : 'photo'
     } catch {
       return 'photo'
     }
@@ -298,7 +309,7 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
       if (active && pitchRef.current && isOverPitch(ev.clientX, ev.clientY)) {
-        store.dropOnPitch(match.id, playerId, toStadiumPercent(pitchRef.current, ev.clientX, ev.clientY))
+        store.dropOnPitch(match.id, playerId, figure === 'flat' ? toPitchPercent(pitchRef.current, ev.clientX, ev.clientY) : toStadiumPercent(pitchRef.current, ev.clientX, ev.clientY))
       }
       setBenchDrag(null)
     }
@@ -402,7 +413,25 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
     </div>
   )
 
-  const pitch = (
+  const pitch = figure === 'flat' ? (
+    <div className="space-y-3">
+      <Pitch
+        match={match}
+        players={players}
+        editable={editable}
+        pitchRef={pitchRef}
+        highlight={!!benchDrag?.over}
+        onSlotClick={(side, index) => setPicker({ side, index })}
+        onMove={(side, index, pos) => store.moveOnPitch(match.id, side, index, pos)}
+        ratings={revealed ? ratings : undefined}
+        mvpId={revealed ? mvp?.playerId : null}
+        goalsBy={goalsBy}
+        assistsBy={assistsBy}
+        display="tile"
+      />
+      {pitchFooter && <div className="on-media flex flex-wrap justify-center gap-2 bg-[#0b1530] p-3">{pitchFooter}</div>}
+    </div>
+  ) : (
     <StadiumPitch
       match={match}
       players={players}
@@ -432,9 +461,9 @@ function LineupTab({ match, asideTop, asideBottom, pitchFooter }: { match: Match
           {/* Oyuncu görünümü: fotoğraf ya da kart (tasarım S4A / S4D) */}
           <div className="flex justify-end">
             <div className="flex border border-white/20 text-[10px] font-extrabold uppercase tracking-[0.12em]" role="radiogroup" aria-label="Oyuncu görünümü">
-              {(['photo', 'card'] as const).map((f) => (
-                <button key={f} role="radio" aria-checked={figure === f} onClick={() => setFigure(f)} className={`px-3 py-1.5 ${figure === f ? 'bg-brand text-black' : 'text-white/70 hover:text-white'}`}>
-                  {f === 'photo' ? 'Fotoğraf' : 'Kart'}
+              {FIGURES.map((f) => (
+                <button key={f.id} role="radio" aria-checked={figure === f.id} onClick={() => setFigure(f.id)} className={`px-3 py-1.5 ${figure === f.id ? 'bg-brand text-black' : 'text-white/70 hover:text-white'}`}>
+                  {f.label}
                 </button>
               ))}
             </div>
